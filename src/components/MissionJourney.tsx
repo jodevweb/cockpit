@@ -3,8 +3,10 @@ import {
 	ArrowLeft,
 	Bot,
 	Check,
-	Compass,
+	BookA,
 	ExternalLink,
+	FileText,
+	FlaskConical,
 	Eye,
 	FolderTree,
 	GitBranch,
@@ -18,6 +20,7 @@ import {
 	PenLine,
 	RotateCcw,
 	ShieldCheck,
+	Sparkles,
 	StopCircle,
 	Ticket,
 	Users,
@@ -38,8 +41,10 @@ import type {
 	Mission,
 	MissionActivity,
 	MissionDraft,
+	MissionSpec,
 	MissionStep,
 	MissionTask,
+	MissionTerm,
 } from "@/lib/types";
 import { useAsync } from "@/lib/useAsync";
 
@@ -77,7 +82,7 @@ const JOURNEY: JourneyStep[] = [
 	},
 	{
 		id: "approach",
-		icon: Compass,
+		icon: FileText,
 		step: "approach",
 		working: "approaching",
 		awaiting: "awaitingApproach",
@@ -509,9 +514,13 @@ function StepPanel({
 					/>
 					<SplitProposal mission={mission} draft={last} version={drafts.length} />
 				</>
+			) : step === "approach" && last.spec ? (
+				<SpecProposal spec={last.spec} draft={last} version={drafts.length} />
 			) : (
 				<Proposal step={step} draft={last} version={drafts.length} />
 			)}
+
+			{(last.terms ?? []).length > 0 ? <TermsProposal terms={last.terms} /> : null}
 
 			{phase === "yours" ? (
 				<Decision mission={mission} step={step} draft={last} onDone={onDone} />
@@ -704,7 +713,7 @@ function Proposal({
 	const { t } = useTranslation("components2");
 	const lines = draft.text.split("\n").filter((line) => line.trim());
 	const max = step === "understanding" ? 10 : 15;
-	const Icon = step === "understanding" ? Lightbulb : Compass;
+	const Icon = step === "understanding" ? Lightbulb : FileText;
 
 	return (
 		<article className="panel rise overflow-hidden">
@@ -728,6 +737,93 @@ function Proposal({
 			</ol>
 			<div className="px-4 pb-3 text-[10px] text-ink-faint">{fromIso(draft.submittedAt)}</div>
 		</article>
+	);
+}
+
+/**
+ * La spec produit : ce qu'on construit, pour qui, et comment on saura que
+ * c'est fait. Elle se lit comme une fiche produit, pas comme un plan : aucun
+ * fichier, aucune étape — c'est le découpage qui s'en chargera.
+ */
+function SpecProposal({
+	spec,
+	draft,
+	version,
+}: {
+	spec: MissionSpec;
+	draft: MissionDraft;
+	version: number;
+}) {
+	const { t } = useTranslation("components2");
+	const list = (title: string, items: string[], numbered: boolean) =>
+		items.length > 0 ? (
+			<div className="border-t border-line-soft/60 px-4 py-3">
+				<div className="mb-1.5 text-[10px] font-semibold tracking-[0.08em] text-ink-faint uppercase">
+					{title}
+				</div>
+				<ol className="flex flex-col gap-1">
+					{items.map((item, index) => (
+						<li key={index} className="text-selectable flex gap-2.5 text-[12.5px] leading-relaxed text-ink-muted">
+							<span className="w-4 shrink-0 text-right font-mono text-[10.5px] leading-[1.9] text-ink-faint">
+								{numbered ? index + 1 : "–"}
+							</span>
+							<span className="min-w-0">{item}</span>
+						</li>
+					))}
+				</ol>
+			</div>
+		) : null;
+	return (
+		<article className="panel rise overflow-hidden" data-testid="spec-proposal">
+			<div className="flex items-center gap-2.5 border-b border-line-soft bg-accent/[0.05] px-4 py-3">
+				<span className="grid size-7 place-items-center rounded-lg bg-accent-dim text-accent-soft">
+					<FileText size={14} />
+				</span>
+				<h2 className="flex-1 text-[13px] font-semibold text-ink">{t(copyKey("approach", "proposal"))}</h2>
+				{version > 1 ? <Badge tone="accent">v{version}</Badge> : null}
+				<Badge>{t("missionJourney.spec.stories", { count: spec.stories.length })}</Badge>
+			</div>
+			<div className="grid grid-cols-[112px_minmax(0,1fr)] gap-x-3 gap-y-2 px-4 py-3 text-[12.5px] leading-relaxed">
+				<span className="text-[11.5px] font-semibold text-ink">{t("missionJourney.spec.problem")}</span>
+				<span className="text-selectable text-ink-muted">{spec.problem}</span>
+				<span className="text-[11.5px] font-semibold text-ink">{t("missionJourney.spec.solution")}</span>
+				<span className="text-selectable text-ink-muted">{spec.solution}</span>
+			</div>
+			{list(t("missionJourney.spec.storiesTitle"), spec.stories, true)}
+			{list(t("missionJourney.spec.seams"), spec.seams, false)}
+			{list(t("missionJourney.spec.outOfScope"), spec.outOfScope, false)}
+			<div className="px-4 pb-3 text-[10px] text-ink-faint">{fromIso(draft.submittedAt)}</div>
+		</article>
+	);
+}
+
+/**
+ * Les mots que le maître propose de fixer. Valider la proposition les adopte :
+ * ils rejoignent le GLOSSARY.md de la branche et la consigne de chaque agent.
+ */
+function TermsProposal({ terms }: { terms: MissionTerm[] }) {
+	const { t } = useTranslation("components2");
+	return (
+		<section className="panel rise rise-1 overflow-hidden" data-testid="terms-proposal">
+			<div className="flex items-center gap-2.5 border-b border-line-soft px-4 py-2.5">
+				<BookA size={14} className="text-accent-soft" />
+				<h3 className="flex-1 text-[12.5px] font-semibold text-ink">{t("missionJourney.terms.title")}</h3>
+				<span className="text-[10.5px] text-ink-faint">{t("missionJourney.terms.hint")}</span>
+			</div>
+			<dl className="flex flex-col">
+				{terms.map((term) => (
+					<div key={term.term} className="border-b border-line-soft/60 px-4 py-2 last:border-b-0">
+						<dt className="text-[12.5px] font-semibold text-ink">{term.term}</dt>
+						<dd className="text-selectable text-[12px] leading-relaxed text-ink-muted">{term.definition}</dd>
+						{term.avoid.length > 0 ? (
+							<dd className="mt-0.5 text-[10.5px] text-ink-faint">
+								{t("missionJourney.terms.avoid", { words: term.avoid.join(", ") })}
+							</dd>
+						) : null}
+					</div>
+				))}
+			</dl>
+		</section>
 	);
 }
 
@@ -835,10 +931,13 @@ function TaskCard({
 }) {
 	const { t } = useTranslation("components2");
 	const [open, setOpen] = useState(false);
-	const after =
+	// Ses prérequis : ceux qu'elle déclare, et la sœur d'où elle part (l'ancienne façon).
+	const after = [
+		...(task.after ?? []).map((id) => mission.tasks.find((sister) => sister.id === id)),
 		task.base && task.base !== mission.branch
 			? mission.tasks.find((sister) => sister.branch === task.base)
-			: undefined;
+			: undefined,
+	].filter((sister, at, all): sister is MissionTask => !!sister && all.indexOf(sister) === at);
 
 	return (
 		<li className="rounded-xl border border-line-soft bg-surface/60 p-3">
@@ -878,10 +977,38 @@ function TaskCard({
 							<span className="text-warning">{t("missionJourney.task.wholeRepoNoScope")}</span>
 						)}
 					</div>
-					{after ? (
+					{after.length > 0 ? (
 						<div className="mt-1.5 flex items-center gap-1.5 text-[10.5px] text-ink-faint">
 							<GitBranch size={11} className="shrink-0" />
-							{t("missionJourney.task.after", { title: after.title })}
+							{t("missionJourney.task.after", { title: after.map((sister) => sister.title).join(", ") })}
+						</div>
+					) : null}
+
+					{(task.acceptance ?? []).length > 0 ? (
+						<ul className="mt-2 flex flex-col gap-0.5" data-testid="task-acceptance">
+							{task.acceptance.map((criterion) => (
+								<li key={criterion} className="flex items-start gap-1.5 text-[11.5px] leading-snug text-ink-muted">
+									<Check size={11} className="mt-[3px] shrink-0 text-success/80" />
+									<span className="text-selectable min-w-0">{criterion}</span>
+								</li>
+							))}
+						</ul>
+					) : null}
+					{task.check ? (
+						<div
+							className="mt-2 flex items-center gap-1.5 text-[10.5px] text-ink-faint"
+							title={t("missionJourney.task.checkTitle")}
+						>
+							<FlaskConical size={11} className="shrink-0 text-info" />
+							<span>{t("missionJourney.task.check")}</span>
+							<code className="rounded-md bg-raised px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+								{task.check}
+							</code>
+						</div>
+					) : !verifies ? (
+						<div className="mt-2 flex items-center gap-1.5 text-[10.5px] text-warning">
+							<FlaskConical size={11} className="shrink-0" />
+							{t("missionJourney.task.noCheck")}
 						</div>
 					) : null}
 
@@ -928,6 +1055,20 @@ function Decision({
 	const answered = answers.filter((answer) => answer.trim()).length;
 	const open = draft.questions.length - answered;
 	const canCorrect = feedback.trim().length > 0 || answered > 0;
+	const recommendations = draft.recommendations ?? [];
+	const recommendationOf = (index: number) => recommendations[index]?.trim() ?? "";
+	const hasRecommendations = draft.questions.some((_, index) => recommendationOf(index));
+	const setAnswer = (index: number, value: string) =>
+		setAnswers((current) => current.map((answer, at) => (at === index ? value : answer)));
+	// Accepter, c'est répondre « oui » à la recommandation : on envoie son
+	// texte, pour que le maître lise ce qu'il a proposé et non un « oui » nu.
+	const acceptAll = () =>
+		setAnswers((current) =>
+			current.map((answer, index) => (answer.trim() ? answer : recommendationOf(index))),
+		);
+	// Des réponses sans autre remarque : c'est le tour suivant qu'on demande,
+	// pas une autre version.
+	const answersOnly = answered > 0 && !feedback.trim();
 
 	const send = async (approved: boolean) => {
 		setBusy(approved ? "approve" : "correct");
@@ -954,7 +1095,14 @@ function Decision({
 				<section className="rise rise-1 flex flex-col gap-2">
 					<div className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.08em] text-warning uppercase">
 						<HelpCircle size={12} />
-						{t("missionJourney.decision.needsYou", { count: draft.questions.length })}
+						<span className="flex-1">
+							{t("missionJourney.decision.needsYou", { count: draft.questions.length })}
+						</span>
+						{hasRecommendations && open > 0 ? (
+							<Button size="sm" icon={Sparkles} onClick={acceptAll}>
+								{t("missionJourney.decision.acceptAll")}
+							</Button>
+						) : null}
 					</div>
 					{draft.questions.map((question, index) => (
 						<div
@@ -967,16 +1115,35 @@ function Decision({
 							)}
 						>
 							<p className="text-selectable mb-2 text-[12.5px] leading-relaxed text-ink">
+								<span className="mr-1.5 font-mono text-[10.5px] text-ink-faint">Q{index + 1}</span>
 								{question}
 							</p>
+							{recommendationOf(index) ? (
+								<div className="mb-2 flex items-start gap-2 rounded-lg border border-accent/20 bg-accent/[0.05] px-2.5 py-1.5">
+									<Sparkles size={11} className="mt-[3px] shrink-0 text-accent-soft" />
+									<p className="text-selectable min-w-0 flex-1 text-[11.5px] leading-relaxed text-ink-muted">
+										<span className="font-semibold text-accent-soft">
+											{t("missionJourney.decision.recommended")}
+										</span>{" "}
+										{recommendationOf(index)}
+									</p>
+									{answers[index]?.trim() !== recommendationOf(index) ? (
+										<button
+											type="button"
+											onClick={() => setAnswer(index, recommendationOf(index))}
+											className="focus-ring shrink-0 rounded text-[10.5px] font-semibold text-accent-soft hover:text-accent"
+										>
+											{t("missionJourney.decision.accept")}
+										</button>
+									) : (
+										<Check size={12} className="mt-[2px] shrink-0 text-success" />
+									)}
+								</div>
+							) : null}
 							<textarea
 								rows={1}
 								value={answers[index] ?? ""}
-								onChange={(event) =>
-									setAnswers((current) =>
-										current.map((value, at) => (at === index ? event.target.value : value)),
-									)
-								}
+								onChange={(event) => setAnswer(index, event.target.value)}
 								placeholder={t("missionJourney.decision.answerPlaceholder")}
 								className="focus-ring w-full resize-y rounded-lg border border-line-soft bg-raised px-2.5 py-1.5 text-[12px] leading-relaxed text-ink placeholder:text-ink-faint focus:border-accent/40"
 							/>
@@ -1027,7 +1194,9 @@ function Decision({
 						}
 						onClick={() => void send(false)}
 					>
-						{t("missionJourney.decision.requestVersion")}
+						{answersOnly
+							? t("missionJourney.decision.sendAnswers")
+							: t("missionJourney.decision.requestVersion")}
 					</Button>
 					<Button
 						variant="solid"

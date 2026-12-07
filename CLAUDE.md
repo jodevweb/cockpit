@@ -49,7 +49,11 @@ These are the checks the CI runs on every PR (macOS, Windows, Linux, and Playwri
 
 **Missions** (`mission.rs`, `mission_commands.rs`, `orchestrator.rs`, `gates.rs`): a ticket becomes a lead ("master") agent, then a plan, then tasks. Each task has its role, branch and worktree, branched from an integration branch.
 - `mission.rs` only holds the state and persists it (`~/.config/cockpit/missions/`). It never launches or merges anything.
-- Guided missions stop for human approval at each step: `awaitingUnderstanding` → `awaitingApproach` → `awaitingApproval`.
+- Guided missions stop for human approval at each step: `awaitingUnderstanding` → `awaitingApproach` → `awaitingApproval`. The middle step is the product spec (`Step::Approach`, the master's `spec` tool, `mission::Spec`): the state names kept "approach" so saved missions still load.
+- The master asks its open decisions in rounds of at most five, each question paired with a recommendation (`Draft::recommendations`). Terms it proposes (`Draft::terms`) join `mission.glossary` when the step is approved, and `orchestrator::write_glossary` commits them to `GLOSSARY.md` on the integration branch.
+- A task carries `acceptance`, a proof command `check`, and `after` (ids of tasks it builds on). `watchers::launch_ready_tasks` waits for `mission::dependencies_ready`; at launch, `orchestrator::merge_dependencies` merges their branches into its worktree, and the scope check reads only the task's own commits.
+- With a `check`, `gates::prove_red` replays it on the first `test(red):` commit of the task's branch, where it must fail, before the gates and `check` run on the tip. Passing sets `task.red_commit`.
+- Before the pull request the master calls `retro`; a `check` item can be adopted into the project's `gate_commands` (`mission_retro_adopt`, `Config::add_gate_command`).
 - `orchestrator.rs` prepares the worktrees and merges delivered tasks into the integration branch. A task is merged only once the repository's gates (`gates.rs`) pass on an exit code, not on what the agent claims.
 - On startup, `lib.rs` recovers interrupted missions and relaunches their masters before starting the watchers.
 

@@ -199,7 +199,7 @@
 	"missionJourney": {
 		"journey": {
 			"understanding": "이해",
-			"approach": "접근 방식",
+			"approach": "스펙",
 			"split": "작업 분할",
 			"execution": "실행",
 			"delivery": "전달"
@@ -207,19 +207,19 @@
 		"copy": {
 			"understanding": {
 				"working": "리드가 티켓을 읽고 있습니다",
-				"workingHint": "왼쪽에서 동시에 읽어 보세요. 곧 리드가 이해한 내용을 알려 줍니다 — 최대 열 줄, 질문은 따로 표시됩니다.",
+				"workingHint": "왼쪽에서 동시에 읽어 보세요. 곧 리드가 이해한 내용을 알려 주고 — 최대 열 줄 — 혼자 내릴 수 없는 결정을 각각 권장하는 답과 함께 물어봅니다.",
 				"proposal": "리드가 이해한 내용",
-				"approve": "승인 — 접근 방식으로"
+				"approve": "승인 — 스펙으로"
 			},
 			"approach": {
-				"working": "리드가 접근 방식을 준비하고 있습니다",
-				"workingHint": "어떻게 진행할지: 단계, 코드상의 위치, 순서, 위험 요소. 아직 실행자 간 분배는 없습니다.",
-				"proposal": "제안된 접근 방식",
+				"working": "리드가 스펙을 작성하고 있습니다",
+				"workingHint": "무엇을, 누구를 위해 만들고, 제대로 동작하는지 어떻게 알 수 있는지: 문제, 사용자 스토리, 테스트 지점, 범위 밖의 것. 코드도 파일도 없습니다 — 그건 작업 분할의 몫입니다.",
+				"proposal": "제안된 스펙",
 				"approve": "승인 — 작업 분할로"
 			},
 			"split": {
 				"working": "리드가 작업을 나누고 있습니다",
-				"workingHint": "누가, 어디서, 어떤 순서로 무엇을 할지 — 승인한 접근 방식에 맞춰서. 동의하기 전에는 아무것도 시작되지 않습니다.",
+				"workingHint": "승인한 스펙에 충실한 수직 슬라이스: 각 작업마다 인수 기준, 그것을 증명하는 명령, 기다려야 할 작업이 함께 있습니다. 동의하기 전에는 아무것도 시작되지 않습니다.",
 				"proposal": "제안된 작업 분할",
 				"approve": "승인 — 실행자 시작"
 			}
@@ -274,7 +274,10 @@
 			"wholeRepoNoScope": "저장소 전체 — 선언된 범위 없음",
 			"after": "“{{title}}” 이후 시작",
 			"hideBrief": "브리프 숨기기",
-			"readBrief": "전체 브리프 읽기"
+			"readBrief": "전체 브리프 읽기",
+			"check": "증명 명령",
+			"checkTitle": "Cockpit은 이 명령을 실행자의 test(red) 커밋에서 실행해 실패해야 함을 확인하고, 이어서 그 브랜치에서 실행해 통과해야 함을 확인합니다.",
+			"noCheck": "증명 명령 없음: 리뷰만으로 판단합니다"
 		},
 		"decision": {
 			"splitApproved": "작업 분할 승인 — 실행자들이 출발했습니다.",
@@ -285,14 +288,18 @@
 			"feedbackLabel": "보충 설명이나 수정 사항이 있나요?",
 			"placeholder": {
 				"understanding": "예: 대상은 관리자 화면이 아니라 고객 영역입니다.",
-				"approach": "예: 새로 만들지 말고 기존 내보내기 서비스를 재사용하세요.",
+				"approach": "예: 그달에 청구서가 없는 고객은 빈 파일을 받으면 안 됩니다.",
 				"split": "예: 프론트엔드 작업 두 개를 합치세요. 같은 파일을 건드립니다."
 			},
 			"unanswered_other": "답하지 않은 질문 {{count}}개: 승인하면 리드가 스스로 결정합니다.",
 			"withFeedback": "승인하면 보충 설명도 함께 전달됩니다.",
 			"nothingWithoutYou": "승인 없이는 아무것도 나가지 않습니다.",
 			"correctTitle": "무엇이 잘못되었는지 작성하세요: 사유가 없으면 리드가 같은 제안을 다시 합니다.",
-			"requestVersion": "새 버전 요청"
+			"requestVersion": "새 버전 요청",
+			"acceptAll": "모든 권장 사항 수락",
+			"recommended": "권장:",
+			"accept": "수락",
+			"sendAnswers": "내 답변 보내기"
 		},
 		"verdict": {
 			"approved": "승인됨",
@@ -310,6 +317,19 @@
 			"assignee": "{{name}}님에게 할당됨",
 			"noDescription": "설명이 없습니다.",
 			"comments": "댓글 · {{count}}"
+		},
+		"spec": {
+			"problem": "문제",
+			"solution": "해결책",
+			"storiesTitle": "사용자 스토리",
+			"stories_other": "스토리 {{count}}개",
+			"seams": "테스트할 위치",
+			"outOfScope": "범위 밖"
+		},
+		"terms": {
+			"title": "도메인 용어",
+			"hint": "이 단계와 함께 승인되면, 이 용어들은 GLOSSARY.md와 모든 에이전트의 지침에 들어갑니다.",
+			"avoid": "피할 말: {{words}}"
 		}
 	},
 	"workspaceTiles": {

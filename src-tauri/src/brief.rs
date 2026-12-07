@@ -889,12 +889,16 @@ fn attempts_section(cwd: &str) -> Option<BriefSection> {
 /// Aucun n'est universel : `AGENTS.md` est la convention la plus partagée,
 /// `CLAUDE.md` et `GEMINI.md` sont propres à un moteur. Un dépôt qui n'en a
 /// aucun n'a rien déclaré, et la section n'existe pas.
-const INSTRUCTION_FILES: [&str; 5] = [
+const INSTRUCTION_FILES: [&str; 7] = [
 	"AGENTS.md",
 	"CLAUDE.md",
 	".claude/CLAUDE.md",
 	"GEMINI.md",
 	".github/copilot-instructions.md",
+	// Le vocabulaire du domaine, que les missions guidées enrichissent, et les
+	// règles que la relecture fait respecter.
+	"GLOSSARY.md",
+	"CODING_STANDARDS.md",
 ];
 
 /// La section des règles du dépôt pour le maître d'une mission, ou rien si le

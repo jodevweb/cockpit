@@ -724,7 +724,9 @@
 			"fullReviewLaunched": "{{title}} — vollständiges Review gestartet.",
 			"fullReview": "Alles prüfen",
 			"orphanTitle": "Kein Ausführer an dieser Aufgabe: Starte sie von vorn",
-			"runnerRelaunched": "{{title}} — Ausführer neu gestartet."
+			"runnerRelaunched": "{{title}} — Ausführer neu gestartet.",
+			"proven": "rot → grün",
+			"provenTitle": "`{{check}}` ist auf dem test(red)-Commit {{commit}} fehlgeschlagen und hat dann auf dem gelieferten Branch bestanden."
 		},
 		"form": {
 			"role": "Rolle",
@@ -746,6 +748,17 @@
 			"running": "Prüfungen laufen",
 			"passed": "Prüfungen OK",
 			"failed": "Prüfungen fehlgeschlagen"
+		},
+		"retro": {
+			"title": "Retro — für die nächste Mission",
+			"adopt": "Zu den Prüfungen hinzufügen",
+			"adopted": "Prüfung hinzugefügt: Sie läuft ab der nächsten Aufgabe.",
+			"inGates": "in den Prüfungen",
+			"kind": {
+				"check": "Prüfung",
+				"standard": "Regel",
+				"navigation": "Orientierung"
+			}
 		}
 	},
 	"permanence": {

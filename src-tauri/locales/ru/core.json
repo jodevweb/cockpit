@@ -411,7 +411,10 @@
 			"revivalsExhaustedDetail": "Ведущий агент перезапускался {{count}} раз(а), но ничего не сдвинулось (задачи, проверки, pull request). Посмотрите, что его блокирует — pull request, который не открывается, конфликт, — и затем возобновите миссию.",
 			"noRemote": "Миссия на паузе: нет remote для pull request",
 			"noRemoteDetail": "Все задачи интегрированы, но у репозитория нет remote: pull request открыть нельзя. Заверши миссию локально из её карточки.",
-			"localMergeMessage": "Миссия «{{title}}»"
+			"localMergeMessage": "Миссия «{{title}}»",
+			"glossaryNotWritten": "Глоссарий не записан",
+			"retroUnknown": "Этого предложения ретро больше нет.",
+			"retroNotACheck": "В проверки можно добавить только проверку с её командой."
 		},
 		"quoted": "«{{text}}»",
 		"tailscaleDown": "Tailscale не отвечает."

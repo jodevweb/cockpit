@@ -2983,6 +2983,7 @@ pub fn run() {
 			mission_resume,
 			mission_stop,
 			mission_plan,
+			mission_retro_adopt,
 			mission_approve,
 			mission_review,
 			executions_recent,
@@ -3101,16 +3102,17 @@ mod review_message_tests {
 				answers: answers.into_iter().map(String::from).collect(),
 				at: String::new(),
 			}),
+			..Default::default()
 		}
 	}
 
-	/// Valider la compréhension mène à l'approche — jamais directement au
+	/// Valider la compréhension mène à la spec — jamais directement au
 	/// découpage, qui est le raccourci que le parcours ferme.
 	#[test]
-	fn valider_la_comprehension_mene_a_l_approche() {
+	fn valider_la_comprehension_mene_a_la_spec() {
 		let mission = mission_with(draft(true, "", vec!["oui, par mois", ""]));
 		let text = review_message(&mission, mission::Step::Understanding, true);
-		assert!(text.contains("`approach`"));
+		assert!(text.contains("`spec`"));
 		assert!(!text.contains("`plan`"));
 		// Une réponse donnée voyage avec sa question ; une question laissée
 		// sans réponse ne se transforme pas en réponse vide.
@@ -3135,6 +3137,6 @@ mod review_message_tests {
 		let brief = guided_brief(&mission);
 		assert!(brief.contains("Understanding approved"));
 		assert!(brief.contains("On demande un export."));
-		assert!(brief.contains("the approach is yours"));
+		assert!(brief.contains("the spec is yours"));
 	}
 }

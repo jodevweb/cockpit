@@ -724,7 +724,9 @@
 			"fullReviewLaunched": "{{title}} — relecture complète lancée.",
 			"fullReview": "Tout relire",
 			"orphanTitle": "Aucun exécutant ne s'est rattaché à cette tâche : la relancer depuis le début",
-			"runnerRelaunched": "{{title}} — exécutant relancé."
+			"runnerRelaunched": "{{title}} — exécutant relancé.",
+			"proven": "rouge → vert",
+			"provenTitle": "`{{check}}` a échoué sur le commit test(red) {{commit}}, puis passé sur la branche livrée."
 		},
 		"form": {
 			"role": "Rôle",
@@ -746,6 +748,17 @@
 			"running": "vérifications en cours",
 			"passed": "vérifications OK",
 			"failed": "vérifications en échec"
+		},
+		"retro": {
+			"title": "Retro — pour la prochaine mission",
+			"adopt": "Ajouter aux portes",
+			"adopted": "Porte ajoutée : elle joue dès la prochaine tâche.",
+			"inGates": "dans les portes",
+			"kind": {
+				"check": "porte",
+				"standard": "règle",
+				"navigation": "repère"
+			}
 		}
 	},
 	"permanence": {

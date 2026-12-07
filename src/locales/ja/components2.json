@@ -199,7 +199,7 @@
 	"missionJourney": {
 		"journey": {
 			"understanding": "理解",
-			"approach": "アプローチ",
+			"approach": "仕様",
 			"split": "分割",
 			"execution": "実行",
 			"delivery": "納品"
@@ -207,19 +207,19 @@
 		"copy": {
 			"understanding": {
 				"working": "リードがチケットを読んでいます",
-				"workingHint": "同時に左側でチケットを読んでください。まもなく、理解した内容を伝えます — 最大 10 行で、質問は分けて示されます。",
+				"workingHint": "同時に左側でチケットを読んでください。まもなく、理解した内容を伝えます — 最大 10 行で — そして自分だけでは決められない判断を、それぞれ推奨する答えを添えて尋ねます。",
 				"proposal": "リードが理解した内容",
-				"approve": "承認 — アプローチへ進む"
+				"approve": "承認 — 仕様へ進む"
 			},
 			"approach": {
-				"working": "リードがアプローチを準備しています",
-				"workingHint": "どう進めるか：ステップ、コード上の場所、順序、リスク。実行役への割り振りはまだありません。",
-				"proposal": "提案されたアプローチ",
+				"working": "リードが仕様を書いています",
+				"workingHint": "何を、誰のために作り、それが動くとどう確かめるか：課題、ユーザーストーリー、テストする箇所、範囲外のもの。コードもファイルもまだ扱いません — それは分割の仕事です。",
+				"proposal": "提案された仕様",
 				"approve": "承認 — 分割へ進む"
 			},
 			"split": {
 				"working": "リードが作業を分割しています",
-				"workingHint": "誰が何を、どこで、どの順序で行うか — 承認したアプローチに沿って。あなたが合意するまで何も開始されません。",
+				"workingHint": "承認した仕様に沿った縦割りのスライス：各タスクに受け入れ基準、それを証明するコマンド、待つべきタスクを添えて。あなたが合意するまで何も開始されません。",
 				"proposal": "提案された分割",
 				"approve": "承認 — 実行役を起動"
 			}
@@ -274,7 +274,10 @@
 			"wholeRepoNoScope": "リポジトリ全体 — 範囲の宣言なし",
 			"after": "「{{title}}」の後に開始",
 			"hideBrief": "ブリーフを隠す",
-			"readBrief": "ブリーフ全文を読む"
+			"readBrief": "ブリーフ全文を読む",
+			"check": "証明するコマンド",
+			"checkTitle": "Cockpit はこのコマンドを実行役の test(red) コミットで実行し（失敗しなければならない）、次にそのブランチで実行します（通らなければならない）。",
+			"noCheck": "証明コマンドなし：レビューだけで判断されます"
 		},
 		"decision": {
 			"splitApproved": "分割を承認しました — 実行役が動き始めました。",
@@ -285,14 +288,18 @@
 			"feedbackLabel": "補足、または修正は？",
 			"placeholder": {
 				"understanding": "例：対象は管理画面ではなく、顧客エリアです。",
-				"approach": "例：新しく作るのではなく、既存のエクスポートサービスを再利用してください。",
+				"approach": "例：その月に請求書がない顧客には、空のファイルを送ってはいけません。",
 				"split": "例：2 つのフロントエンドタスクは同じファイルを触るので、まとめてください。"
 			},
 			"unanswered_other": "未回答の質問が {{count}} 件あります：承認すると、リードが自分で判断します。",
 			"withFeedback": "承認すると補足も一緒に伝わります。",
 			"nothingWithoutYou": "あなたの承認なしには何も実行されません。",
 			"correctTitle": "何が間違っているかを書いてください：理由がないと、リードは同じ提案を繰り返します。",
-			"requestVersion": "新しいバージョンを依頼"
+			"requestVersion": "新しいバージョンを依頼",
+			"acceptAll": "すべての推奨を受け入れる",
+			"recommended": "推奨：",
+			"accept": "受け入れる",
+			"sendAnswers": "回答を送信"
 		},
 		"verdict": {
 			"approved": "承認",
@@ -310,6 +317,19 @@
 			"assignee": "担当：{{name}}",
 			"noDescription": "説明なし。",
 			"comments": "コメント · {{count}}"
+		},
+		"spec": {
+			"problem": "課題",
+			"solution": "解決策",
+			"storiesTitle": "ユーザーストーリー",
+			"stories_other": "ストーリー {{count}} 件",
+			"seams": "テストする箇所",
+			"outOfScope": "範囲外"
+		},
+		"terms": {
+			"title": "ドメインの用語",
+			"hint": "このステップと一緒に承認すると、これらの用語は GLOSSARY.md と各エージェントの指示に加わります。",
+			"avoid": "避ける語：{{words}}"
 		}
 	},
 	"workspaceTiles": {

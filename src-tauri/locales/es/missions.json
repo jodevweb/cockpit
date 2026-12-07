@@ -4,12 +4,13 @@
 		"branchInMainRepo": "`{{branch}}` está activa en el repositorio principal (`{{path}}`). Cockpit nunca escribe ahí: cambia ese repositorio a otra rama y la misión se reanudará en su propio worktree.",
 		"folderOnOtherBranch": "`{{path}}` ya existe pero está en `{{current}}`, no en `{{branch}}`. Aparta esta carpeta o vuelve a ponerla en la rama correcta: Cockpit no lanzará nada ahí hasta que lleve la rama de la tarea.",
 		"noBranch": "sin rama",
-		"noIntegrationBranch": "La misión no tiene rama de integración."
+		"noIntegrationBranch": "La misión no tiene rama de integración.",
+		"dependencyConflict": "«{{task}}» (`{{branch}}`) no se fusiona limpiamente en el worktree de esta tarea: {{error}}. El agente principal tiene que resolverlo antes de que la tarea pueda empezar."
 	},
 	"mission": {
 		"step": {
 			"understanding": "comprensión",
-			"approach": "enfoque",
+			"approach": "spec",
 			"split": "desglose"
 		},
 		"unknown": "Misión desconocida: {{id}}",
@@ -53,14 +54,19 @@
 		"taskWithoutId": "Tarea sin identificador: no se le puede asignar ningún ejecutor.",
 		"blocked": {
 			"unknownBase": "Parte de `{{base}}`, que no es la rama de ninguna tarea de este plan. Vuelve a planificarla para que parta de la rama de integración.",
-			"baseExhausted": "La tarea de la que parte (`{{base}}`) ha agotado sus correcciones: no entregará."
+			"baseExhausted": "La tarea de la que parte (`{{base}}`) ha agotado sus correcciones: no entregará.",
+			"unknownDependency": "Va después de `{{task}}`, que no es una tarea de este plan. Vuelve a planificarla.",
+			"dependencyExhausted": "«{{task}}», de la que depende, ha agotado sus correcciones: no entregará."
 		},
 		"gate": {
 			"running": "Comprobaciones del repositorio en curso: {{commands}}",
 			"timedOut": "Detenida tras {{minutes}} min sin terminar.",
 			"launchFailed": "No se pudo iniciar la comprobación: {{error}}",
 			"noWorktree": "Las comprobaciones no pudieron ejecutarse: el worktree de la tarea ya no existe ({{path}}).",
-			"noRuntime": "El aislamiento de agentes está activado pero no se encontró Docker ni OrbStack: las comprobaciones no se ejecutan en el equipo en su lugar."
+			"noRuntime": "El aislamiento de agentes está activado pero no se encontró Docker ni OrbStack: las comprobaciones no se ejecutan en el equipo en su lugar.",
+			"noRedCommit": "Ningún commit `{{prefix}}:` en la rama: el comando de prueba no pudo ejecutarse antes del trabajo. Haz primero commit del test que falla, solo, con un asunto que empiece por `{{prefix}}:`.",
+			"redCheckout": "No se pudo cambiar el worktree para volver a ejecutar la prueba en rojo: {{error}}",
+			"redPassed": "`{{check}}` ya pasa en el commit `test(red)` {{commit}}, antes del trabajo: el test no prueba nada. Debe fallar por la razón que la tarea corrige."
 		},
 		"badCommit": "«{{commit}}» no es un identificador de commit."
 	},

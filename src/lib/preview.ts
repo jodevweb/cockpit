@@ -1612,6 +1612,22 @@ const REPONSES: Record<string, unknown> = {
 						"Should the estimate account for the warehouse cut-off time, as Dave asks?",
 						"Should the product page show the estimate too, or only checkout?",
 					],
+					recommendations: [
+						"Yes: past 2 pm the order ships the next business day, so the range starts one day later.",
+						"Only checkout for now: the product page has no address yet, so the range would be a guess.",
+					],
+					terms: [
+						{
+							term: "Delivery window",
+							definition: "The earliest and latest dates a parcel can arrive for one shipping option.",
+							avoid: ["ETA", "delivery date"],
+						},
+						{
+							term: "Cut-off",
+							definition: "The time of day after which an order ships on the next business day.",
+							avoid: ["deadline"],
+						},
+					],
 					submittedAt: ago(2),
 					review: null,
 				},
@@ -1637,7 +1653,7 @@ const REPONSES: Record<string, unknown> = {
 			base: "",
 			cwd: "/Users/demo/code/storefront",
 			masterSession: "agent-4",
-			state: "approaching",
+			state: "awaitingApproach",
 			plan: "",
 			guided: true,
 			understanding: [
@@ -1659,7 +1675,39 @@ const REPONSES: Record<string, unknown> = {
 					review: { approved: true, feedback: "", answers: ["Filterable by month"], at: ago(29) },
 				},
 			],
-			approach: [],
+			glossary: [
+				{
+					term: "Invoice",
+					definition: "A request for payment for an Order, issued to its Customer once it ships.",
+					avoid: ["bill", "receipt"],
+				},
+			],
+			approach: [
+				{
+					text: "",
+					questions: ["Should the export include cancelled invoices, greyed out?"],
+					recommendations: ["No: accounting only books issued invoices; cancelled ones stay on screen."],
+					spec: {
+						problem:
+							"Customers' accountants retype every invoice by hand, and ask support for a file each month.",
+						solution:
+							"From the invoices page, a customer downloads the invoices of a chosen month as one CSV file their accounting software imports.",
+						stories: [
+							"As a customer, I want to export my invoices of a month as CSV, so that my accountant imports them instead of retyping them.",
+							"As a customer, I want to pick the month before exporting, so that I only send what my accountant needs.",
+							"As a customer, I want amounts written with a dot and two decimals, so that any accounting software reads them.",
+							"As a customer with no invoice that month, I want to be told so, so that I do not send an empty file.",
+						],
+						seams: [
+							"The export endpoint: given a customer and a month, it returns the CSV — covers the content and the empty month.",
+							"The invoices page in the browser: the month picker and the download.",
+						],
+						outOfScope: ["The admin-side export of every customer's invoices.", "PDF export."],
+					},
+					submittedAt: ago(3),
+					review: null,
+				},
+			],
 			split: [],
 			prUrl: "",
 			summary: "",
@@ -1804,8 +1852,18 @@ const REPONSES: Record<string, unknown> = {
 			],
 			approach: [
 				{
-					text: "Step 1: the points ledger keeps track of reserved points.\nStep 2: a failed payment releases them.\nStep 3: the retry screen tells the customer what happened.",
+					text: "Problem: a customer whose payment fails loses the loyalty points they spent.",
 					questions: [],
+					spec: {
+						problem: "A customer whose payment fails loses the loyalty points they spent, and support gives them back by hand.",
+						solution: "Points spent on a failed checkout come back to the customer's balance, and the retry screen says so.",
+						stories: [
+							"As a customer whose payment failed, I want my points back on my balance, so that I can use them on my next try.",
+							"As a customer on the retry screen, I want to read that my points were restored, so that I do not contact support.",
+						],
+						seams: ["The points ledger: reserve, then release on payment.failed.", "The retry screen in the browser."],
+						outOfScope: ["Points expiry rules."],
+					},
 					submittedAt: ago(20),
 					review: { approved: true, feedback: "", answers: [], at: ago(18) },
 				},
@@ -1840,6 +1898,20 @@ const REPONSES: Record<string, unknown> = {
 						? "## Context\n\nThe points ledger reserves points when the order is placed.\n\n## To do\n\n- Listen to `payment.failed`\n- Release the reservation"
 						: "",
 				scope: [["apps/api/loyalty/**"], ["apps/web/checkout/**"], [], []][index],
+				acceptance: [
+					[
+						"Points reserved by an order are back on the balance once its payment fails.",
+						"A payment that succeeds keeps the points spent.",
+					],
+					["The retry screen shows how many points were restored."],
+					[],
+					[],
+				][index],
+				check: ["pnpm vitest run apps/api/loyalty/release.test.ts", "pnpm playwright test -g \"retry screen\"", "", ""][
+					index
+				],
+				after: [[], ["p0"], [], []][index],
+				redCommit: "",
 				base: "",
 				branch: `loyalty-restore-nw-3051-${index}`,
 				worktree: "",
@@ -1868,6 +1940,20 @@ const REPONSES: Record<string, unknown> = {
 			masterSession: "agent-9",
 			state: "integrating",
 			plan: "Three tasks: splitting, QA, review.",
+			retro: [
+				{
+					kind: "check",
+					text: "Two reworks came from a shard that imported a fixture from another shard: a lint rule catches it before the review.",
+					command: "pnpm lint --rule no-cross-shard-import",
+					adopted: false,
+				},
+				{
+					kind: "standard",
+					text: "The review flagged test names that describe the implementation; ask for behaviour names in CODING_STANDARDS.md.",
+					command: "",
+					adopted: false,
+				},
+			],
 			prUrl: "",
 			summary: "",
 			note: "",
@@ -2330,6 +2416,15 @@ const REPONSES: Record<string, unknown> = {
 	// La fiche demandée, pas toujours la même : c'est ce que relit le parcours.
 	mission_get: ({ id }: Record<string, unknown>) =>
 		(REPONSES.missions_list as Array<{ id: string }>).find((mission) => mission.id === id),
+	// Reprendre une porte de la retro : la proposition passe « dans les portes ».
+	mission_retro_adopt: ({ id, index }: Record<string, unknown>) => {
+		const mission = (REPONSES.missions_list as Array<{ id: string; retro?: Array<{ adopted: boolean }> }>).find(
+			(entry) => entry.id === id,
+		);
+		const item = mission?.retro?.[Number(index)];
+		if (item) item.adopted = true;
+		return mission;
+	},
 	// Une demande écrite dans Cockpit, sans suivi de tâches : la mission rendue
 	// n'est pas guidée, pour que l'aperçu reste sur la liste et y affiche le message.
 	// Terminer sans pull request : la mission rendue est close.

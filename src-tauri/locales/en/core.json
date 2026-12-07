@@ -411,7 +411,10 @@
 			"revivalsExhaustedDetail": "The lead agent was relaunched {{count}} times without anything moving (tasks, checks, pull request). Look at what blocks it — a pull request that cannot open, a conflict — then resume the mission.",
 			"noRemote": "Mission paused: no remote to open the pull request",
 			"noRemoteDetail": "Every task is integrated, but the repository has no remote: no pull request can open. Finish the mission locally from its card.",
-			"localMergeMessage": "Mission « {{title}} »"
+			"localMergeMessage": "Mission « {{title}} »",
+			"glossaryNotWritten": "Glossary not written",
+			"retroUnknown": "This retro proposal no longer exists.",
+			"retroNotACheck": "Only a check with its command can be added to the gates."
 		},
 		"quoted": "“{{text}}”",
 		"tailscaleDown": "Tailscale is not responding."

@@ -4,12 +4,13 @@
 		"branchInMainRepo": "`{{branch}}` がメインリポジトリ（`{{path}}`）でチェックアウトされています。Cockpit はそこには決して書き込みません。そのリポジトリを別のブランチに切り替えれば、ミッションは専用の worktree で再開されます。",
 		"folderOnOtherBranch": "`{{path}}` はすでに存在しますが、`{{branch}}` ではなく `{{current}}` 上にあります。このフォルダを移動するか、正しいブランチに戻してください。タスクのブランチになるまで、Cockpit はそこで何も起動しません。",
 		"noBranch": "ブランチなし",
-		"noIntegrationBranch": "このミッションには統合ブランチがありません。"
+		"noIntegrationBranch": "このミッションには統合ブランチがありません。",
+		"dependencyConflict": "「{{task}}」（`{{branch}}`）をこのタスクの worktree にきれいにマージできません：{{error}}。タスクを開始する前に、リードが解決する必要があります。"
 	},
 	"mission": {
 		"step": {
 			"understanding": "理解",
-			"approach": "アプローチ",
+			"approach": "仕様",
 			"split": "分割"
 		},
 		"unknown": "不明なミッション：{{id}}",
@@ -53,14 +54,19 @@
 		"taskWithoutId": "識別子のないタスクです：実行役を割り当てられません。",
 		"blocked": {
 			"unknownBase": "このタスクは `{{base}}` から始まっていますが、これはこの計画のどのタスクのブランチでもありません。統合ブランチから始まるように計画し直してください。",
-			"baseExhausted": "起点となるタスク（`{{base}}`）は差し戻し回数を使い切りました：納品されることはありません。"
+			"baseExhausted": "起点となるタスク（`{{base}}`）は差し戻し回数を使い切りました：納品されることはありません。",
+			"unknownDependency": "このタスクは `{{task}}` の後に来ますが、それはこの計画のタスクではありません。計画し直してください。",
+			"dependencyExhausted": "このタスクが待っている「{{task}}」は差し戻し回数を使い切りました：納品されることはありません。"
 		},
 		"gate": {
 			"running": "リポジトリのチェックを実行中: {{commands}}",
 			"timedOut": "{{minutes}} 分経っても終わらないため停止しました。",
 			"launchFailed": "チェックを開始できませんでした: {{error}}",
 			"noWorktree": "チェックを実行できません: タスクの worktree が存在しません ({{path}})。",
-			"noRuntime": "エージェントの隔離が有効ですが、Docker も OrbStack も見つかりません。代わりにこのマシンでチェックを実行することはしません。"
+			"noRuntime": "エージェントの隔離が有効ですが、Docker も OrbStack も見つかりません。代わりにこのマシンでチェックを実行することはしません。",
+			"noRedCommit": "ブランチに `{{prefix}}:` のコミットがありません：作業前に証明コマンドを実行できませんでした。まず失敗するテストだけを、`{{prefix}}:` で始まる件名でコミットしてください。",
+			"redCheckout": "赤の証明を再実行するために worktree を切り替えられませんでした：{{error}}",
+			"redPassed": "`{{check}}` は作業前の `test(red)` コミット {{commit}} ですでに通っています：このテストは何も証明しません。タスクが直す理由で失敗しなければなりません。"
 		},
 		"badCommit": "「{{commit}}」はコミット ID ではありません。"
 	},

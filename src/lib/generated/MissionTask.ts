@@ -125,4 +125,34 @@ gateOutput: string,
  * du même code ; sans lui, l'historique ne pouvait pas dire lequel avait
  * échoué, ni le rouvrir. Vide quand il n'a pas pu être lu.
  */
-gateCommit: string, };
+gateCommit: string, 
+/**
+ * Les tâches sœurs qui doivent avoir livré avant que celle-ci parte.
+ *
+ * La `base` ne savait dire qu'une dépendance, sous la forme d'un nom de
+ * branche : un lot qui avait besoin du schéma *et* de l'API devait partir
+ * de l'une et deviner l'autre. Ce sont des identifiants de tâches, résolus
+ * à la lecture du plan ; leurs branches sont fusionnées dans le worktree
+ * au lancement (`orchestrator::merge_dependencies`).
+ */
+after: Array<string>, 
+/**
+ * Ce qui doit être vrai quand la tâche est finie, vu de l'utilisateur.
+ *
+ * Un brief dit quoi faire ; il ne disait pas quand s'arrêter, ni à quoi la
+ * relecture devait mesurer le rendu. Chaque critère se vérifie seul.
+ */
+acceptance: Array<string>, 
+/**
+ * La commande qui prouve les critères : elle doit échouer avant le
+ * travail et passer après. Vide = pas de preuve exigée.
+ *
+ * C'est le « rouge avant vert » vérifié par le cockpit plutôt que promis
+ * par l'exécutant : voir `gates::prove_red`.
+ */
+check: string, 
+/**
+ * Le commit `test(red):` sur lequel `check` a bien échoué. Vide tant
+ * que la preuve n'est pas faite.
+ */
+redCommit: string, };

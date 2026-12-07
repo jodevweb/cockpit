@@ -4,12 +4,13 @@
 		"branchInMainRepo": "`{{branch}}` è attivo nel repository principale (`{{path}}`). Cockpit non scrive mai lì: passa quel repository a un altro branch e la missione riprenderà nel suo worktree.",
 		"folderOnOtherBranch": "`{{path}}` esiste già ma è su `{{current}}`, non su `{{branch}}`. Sposta questa cartella o riportala sul branch giusto: Cockpit non lancerà nulla lì finché non porta il branch del compito.",
 		"noBranch": "nessun branch",
-		"noIntegrationBranch": "La missione non ha un branch di integrazione."
+		"noIntegrationBranch": "La missione non ha un branch di integrazione.",
+		"dependencyConflict": "“{{task}}” (`{{branch}}`) non si unisce in modo pulito nel worktree di questo compito: {{error}}. L'agente principale deve risolverlo prima che il compito possa partire."
 	},
 	"mission": {
 		"step": {
 			"understanding": "comprensione",
-			"approach": "approccio",
+			"approach": "spec",
 			"split": "suddivisione"
 		},
 		"unknown": "Missione sconosciuta: {{id}}",
@@ -53,14 +54,19 @@
 		"taskWithoutId": "Compito senza identificatore: nessun esecutore può esservi collegato.",
 		"blocked": {
 			"unknownBase": "Parte da `{{base}}`, che non è il branch di nessun compito di questo piano. Ripianificalo perché parta dal branch di integrazione.",
-			"baseExhausted": "Il compito da cui parte (`{{base}}`) ha esaurito le sue rilavorazioni: non consegnerà."
+			"baseExhausted": "Il compito da cui parte (`{{base}}`) ha esaurito le sue rilavorazioni: non consegnerà.",
+			"unknownDependency": "Viene dopo `{{task}}`, che non è un compito di questo piano. Ripianificalo.",
+			"dependencyExhausted": "“{{task}}”, da cui dipende, ha esaurito le sue rilavorazioni: non consegnerà."
 		},
 		"gate": {
 			"running": "Controlli del repository in corso: {{commands}}",
 			"timedOut": "Interrotto dopo {{minutes}} min senza terminare.",
 			"launchFailed": "Impossibile avviare il controllo: {{error}}",
 			"noWorktree": "Impossibile eseguire i controlli: il worktree dell'attività non esiste più ({{path}}).",
-			"noRuntime": "L'isolamento degli agenti è attivo ma non sono stati trovati né Docker né OrbStack: i controlli non vengono eseguiti sulla macchina al loro posto."
+			"noRuntime": "L'isolamento degli agenti è attivo ma non sono stati trovati né Docker né OrbStack: i controlli non vengono eseguiti sulla macchina al loro posto.",
+			"noRedCommit": "Nessun commit `{{prefix}}:` sul branch: il comando di prova non ha potuto essere eseguito prima del lavoro. Fai prima il commit del test che fallisce, da solo, con un oggetto che inizia con `{{prefix}}:`.",
+			"redCheckout": "Impossibile cambiare il worktree per rieseguire la prova rossa: {{error}}",
+			"redPassed": "`{{check}}` passa già sul commit `test(red)` {{commit}}, prima del lavoro: il test non prova nulla. Deve fallire per il motivo che il compito corregge."
 		},
 		"badCommit": "«{{commit}}» non è un identificativo di commit."
 	},

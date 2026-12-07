@@ -133,6 +133,11 @@ pub(crate) async fn launch_ready_tasks(app: AppHandle, id: &str) {
 			);
 			continue;
 		}
+		// Ses prérequis d'abord : leurs branches entreront dans son worktree au
+		// lancement, encore faut-il qu'elles portent quelque chose.
+		if !mission::dependencies_ready(&mission, task) {
+			continue;
+		}
 		if !task.base.trim().is_empty() && task.base != mission.branch {
 			let ready = mission.tasks.iter().any(|sister| {
 				sister.branch == task.base
@@ -584,7 +589,12 @@ pub(crate) async fn move_to_integration(app: &AppHandle, id: &str) {
 	             task; beyond that, explain what is blocking and stop there.\n\n\
 	             When the repository declares checks, `integrate` only merges the tasks that \
 	             pass them. A failed check comes back with its output: `rework` the task with \
-	             it, the same way as a blocking verdict."
+	             it, the same way as a blocking verdict. A task with a `check` command also has \
+	             its red-before-green proof replayed: if its check did not fail on its \
+	             `test(red):` commit, `rework` it with that output too.\n\n\
+	             Before the pull request, call `retro`: what in the agents' environment would \
+	             have spared this mission its reworks, failed checks and findings — most \
+	             severe first."
 		.to_string();
 	if let Err(error) = launch_master(
 		app.clone(),

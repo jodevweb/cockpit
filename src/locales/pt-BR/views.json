@@ -724,7 +724,9 @@
 			"fullReviewLaunched": "{{title}} — revisão completa iniciada.",
 			"fullReview": "Revisar tudo",
 			"orphanTitle": "Nenhum executor vinculado a esta tarefa: reiniciá-la do zero",
-			"runnerRelaunched": "{{title}} — executor reiniciado."
+			"runnerRelaunched": "{{title}} — executor reiniciado.",
+			"proven": "vermelho → verde",
+			"provenTitle": "`{{check}}` falhou no commit test(red) {{commit}} e depois passou na branch entregue."
 		},
 		"form": {
 			"role": "Papel",
@@ -746,6 +748,17 @@
 			"running": "verificando",
 			"passed": "verificações OK",
 			"failed": "verificações falharam"
+		},
+		"retro": {
+			"title": "Retro — para a próxima missão",
+			"adopt": "Adicionar às verificações",
+			"adopted": "Verificação adicionada: ela roda a partir da próxima tarefa.",
+			"inGates": "nas verificações",
+			"kind": {
+				"check": "verificação",
+				"standard": "regra",
+				"navigation": "referência"
+			}
 		}
 	},
 	"permanence": {

@@ -669,7 +669,9 @@
 			"fullReviewLaunched": "{{title}} — 전체 리뷰를 시작했습니다.",
 			"fullReview": "전체 리뷰",
 			"orphanTitle": "이 작업에 연결된 실행자가 없습니다: 처음부터 다시 시작하세요",
-			"runnerRelaunched": "{{title}} — 실행자를 다시 시작했습니다."
+			"runnerRelaunched": "{{title}} — 실행자를 다시 시작했습니다.",
+			"proven": "빨강 → 초록",
+			"provenTitle": "`{{check}}`이(가) test(red) 커밋 {{commit}}에서 실패한 뒤, 전달된 브랜치에서 통과했습니다."
 		},
 		"form": {
 			"role": "역할",
@@ -691,6 +693,17 @@
 			"running": "검사 중",
 			"passed": "검사 통과",
 			"failed": "검사 실패"
+		},
+		"retro": {
+			"title": "회고 — 다음 미션을 위해",
+			"adopt": "통합 전 검사에 추가",
+			"adopted": "검사가 추가되었습니다: 다음 작업부터 실행됩니다.",
+			"inGates": "검사에 포함됨",
+			"kind": {
+				"check": "검사",
+				"standard": "규칙",
+				"navigation": "이정표"
+			}
 		}
 	},
 	"permanence": {

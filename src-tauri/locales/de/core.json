@@ -411,7 +411,10 @@
 			"revivalsExhaustedDetail": "Der Leitagent wurde {{count}}-mal neu gestartet, ohne dass sich etwas bewegt hat (Aufgaben, Prüfungen, Pull Request). Sieh nach, was ihn blockiert – ein Pull Request, der sich nicht öffnen lässt, ein Konflikt – und setze die Mission dann fort.",
 			"noRemote": "Mission pausiert: kein Remote für den Pull Request",
 			"noRemoteDetail": "Alle Aufgaben sind integriert, aber das Repository hat kein Remote: Es kann kein Pull Request geöffnet werden. Schließe die Mission über ihre Karte lokal ab.",
-			"localMergeMessage": "Mission „{{title}}“"
+			"localMergeMessage": "Mission „{{title}}“",
+			"glossaryNotWritten": "Glossar nicht geschrieben",
+			"retroUnknown": "Dieser Retro-Vorschlag existiert nicht mehr.",
+			"retroNotACheck": "Nur eine Prüfung mit ihrem Befehl kann zu den Prüfungen hinzugefügt werden."
 		},
 		"quoted": "„{{text}}“",
 		"tailscaleDown": "Tailscale antwortet nicht."

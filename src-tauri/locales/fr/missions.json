@@ -4,12 +4,13 @@
 		"branchInMainRepo": "`{{branch}}` est extraite dans le dépôt principal (`{{path}}`). Le cockpit n'y écrit jamais : bascule ce dépôt sur une autre branche, et la mission reprendra dans son propre worktree.",
 		"folderOnOtherBranch": "`{{path}}` existe déjà mais est sur `{{current}}`, pas sur `{{branch}}`. Range ce dossier ou remets-le sur la bonne branche : le cockpit n'y lancera rien tant qu'il ne porte pas la branche de la tâche.",
 		"noBranch": "aucune branche",
-		"noIntegrationBranch": "La mission n'a pas de branche d'intégration."
+		"noIntegrationBranch": "La mission n'a pas de branche d'intégration.",
+		"dependencyConflict": "« {{task}} » (`{{branch}}`) ne se fusionne pas proprement dans le worktree de cette tâche : {{error}}. Le maître doit le résoudre avant qu'elle puisse partir."
 	},
 	"mission": {
 		"step": {
 			"understanding": "compréhension",
-			"approach": "approche",
+			"approach": "spec",
 			"split": "découpage"
 		},
 		"unknown": "Mission inconnue : {{id}}",
@@ -53,14 +54,19 @@
 		"taskWithoutId": "Tâche sans identifiant : impossible d'y rattacher un exécutant.",
 		"blocked": {
 			"unknownBase": "Elle part de `{{base}}`, qui n'est la branche d'aucune tâche de ce plan. Replanifie en la faisant partir de la branche d'intégration.",
-			"baseExhausted": "La tâche dont elle part (`{{base}}`) a épuisé ses reprises : elle ne livrera pas."
+			"baseExhausted": "La tâche dont elle part (`{{base}}`) a épuisé ses reprises : elle ne livrera pas.",
+			"unknownDependency": "Elle vient après `{{task}}`, qui n'est pas une tâche de ce plan. Replanifie-la.",
+			"dependencyExhausted": "« {{task}} », dont elle dépend, a épuisé ses reprises : elle ne livrera pas."
 		},
 		"gate": {
 			"running": "Vérifications du dépôt en cours : {{commands}}",
 			"timedOut": "Arrêtée après {{minutes}} min sans avoir fini.",
 			"launchFailed": "Impossible de lancer la vérification : {{error}}",
 			"noWorktree": "Les vérifications n'ont pas pu tourner : le worktree de la tâche n'existe plus ({{path}}).",
-			"noRuntime": "L'isolation des agents est active mais ni Docker ni OrbStack n'est installé : les vérifications ne tournent pas sur le poste à leur place."
+			"noRuntime": "L'isolation des agents est active mais ni Docker ni OrbStack n'est installé : les vérifications ne tournent pas sur le poste à leur place.",
+			"noRedCommit": "Aucun commit `{{prefix}}:` sur la branche : la commande de preuve n'a pas pu être jouée avant le travail. Commite d'abord le test qui échoue, seul, avec un sujet qui commence par `{{prefix}}:`.",
+			"redCheckout": "Impossible de basculer le worktree pour rejouer la preuve rouge : {{error}}",
+			"redPassed": "`{{check}}` passe déjà sur le commit `test(red)` {{commit}}, avant le travail : le test ne prouve rien. Il doit échouer pour la raison que la tâche corrige."
 		},
 		"badCommit": "« {{commit}} » n'est pas un identifiant de commit."
 	},

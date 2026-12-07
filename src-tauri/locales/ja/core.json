@@ -411,7 +411,10 @@
 			"revivalsExhaustedDetail": "マスターを {{count}} 回再起動しましたが、何も進みませんでした（タスク、チェック、プルリクエスト）。妨げているもの（開けないプルリクエスト、コンフリクトなど）を確認してから、ミッションを再開してください。",
 			"noRemote": "ミッション一時停止：プルリクエストを開くリモートがありません",
 			"noRemoteDetail": "すべてのタスクは統合済みですが、リポジトリにリモートがないためプルリクエストを開けません。カードからローカルで完了してください。",
-			"localMergeMessage": "ミッション「{{title}}」"
+			"localMergeMessage": "ミッション「{{title}}」",
+			"glossaryNotWritten": "用語集を書き込めませんでした",
+			"retroUnknown": "このふりかえりの提案はもう存在しません。",
+			"retroNotACheck": "コマンドを持つチェックだけを統合前のチェックに追加できます。"
 		},
 		"quoted": "「{{text}}」",
 		"tailscaleDown": "Tailscale が応答しません。"

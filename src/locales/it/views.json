@@ -724,7 +724,9 @@
 			"fullReviewLaunched": "{{title}} — revisione completa avviata.",
 			"fullReview": "Rivedi tutto",
 			"orphanTitle": "Nessun esecutore collegato a questa attività: riavviala da zero",
-			"runnerRelaunched": "{{title}} — esecutore riavviato."
+			"runnerRelaunched": "{{title}} — esecutore riavviato.",
+			"proven": "rosso → verde",
+			"provenTitle": "`{{check}}` è fallito sul commit test(red) {{commit}}, poi è passato sul branch consegnato."
 		},
 		"form": {
 			"role": "Ruolo",
@@ -746,6 +748,17 @@
 			"running": "controlli in corso",
 			"passed": "controlli OK",
 			"failed": "controlli falliti"
+		},
+		"retro": {
+			"title": "Retro — per la prossima missione",
+			"adopt": "Aggiungi ai controlli",
+			"adopted": "Controllo aggiunto: viene eseguito dal prossimo compito.",
+			"inGates": "nei controlli",
+			"kind": {
+				"check": "controllo",
+				"standard": "regola",
+				"navigation": "riferimento"
+			}
 		}
 	},
 	"permanence": {

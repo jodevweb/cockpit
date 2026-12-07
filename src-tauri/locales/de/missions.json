@@ -4,12 +4,13 @@
 		"branchInMainRepo": "`{{branch}}` ist im Haupt-Repository (`{{path}}`) ausgecheckt. Cockpit schreibt dort nie: Wechsle dieses Repository auf einen anderen Branch, dann setzt die Mission in ihrem eigenen Worktree fort.",
 		"folderOnOtherBranch": "`{{path}}` existiert bereits, ist aber auf `{{current}}`, nicht auf `{{branch}}`. Verschiebe diesen Ordner oder setze ihn auf den richtigen Branch zurück: Cockpit startet dort nichts, solange er nicht den Branch der Aufgabe trägt.",
 		"noBranch": "kein Branch",
-		"noIntegrationBranch": "Die Mission hat keinen Integrations-Branch."
+		"noIntegrationBranch": "Die Mission hat keinen Integrations-Branch.",
+		"dependencyConflict": "„{{task}}“ (`{{branch}}`) lässt sich nicht sauber in den Worktree dieser Aufgabe mergen: {{error}}. Der Hauptagent muss das lösen, bevor die Aufgabe starten kann."
 	},
 	"mission": {
 		"step": {
 			"understanding": "Verständnis",
-			"approach": "Ansatz",
+			"approach": "Spec",
 			"split": "Aufteilung"
 		},
 		"unknown": "Unbekannte Mission: {{id}}",
@@ -53,14 +54,19 @@
 		"taskWithoutId": "Aufgabe ohne Kennung: Kein Ausführer kann ihr zugeordnet werden.",
 		"blocked": {
 			"unknownBase": "Sie geht von `{{base}}` aus, dem Branch keiner Aufgabe dieses Plans. Plane sie neu, sodass sie vom Integrations-Branch ausgeht.",
-			"baseExhausted": "Die Aufgabe, von der sie ausgeht (`{{base}}`), hat ihre Nacharbeiten aufgebraucht: Sie wird nicht liefern."
+			"baseExhausted": "Die Aufgabe, von der sie ausgeht (`{{base}}`), hat ihre Nacharbeiten aufgebraucht: Sie wird nicht liefern.",
+			"unknownDependency": "Sie kommt nach `{{task}}`, das keine Aufgabe dieses Plans ist. Plane sie neu.",
+			"dependencyExhausted": "„{{task}}“, nach der sie kommt, hat ihre Nacharbeiten aufgebraucht: Sie wird nicht liefern."
 		},
 		"gate": {
 			"running": "Repository-Prüfungen laufen: {{commands}}",
 			"timedOut": "Nach {{minutes}} Min. ohne Abschluss gestoppt.",
 			"launchFailed": "Prüfung konnte nicht gestartet werden: {{error}}",
 			"noWorktree": "Die Prüfungen konnten nicht laufen: Der Worktree der Aufgabe existiert nicht mehr ({{path}}).",
-			"noRuntime": "Die Agenten-Isolation ist aktiv, aber weder Docker noch OrbStack wurde gefunden: Die Prüfungen laufen nicht stattdessen auf dem Rechner."
+			"noRuntime": "Die Agenten-Isolation ist aktiv, aber weder Docker noch OrbStack wurde gefunden: Die Prüfungen laufen nicht stattdessen auf dem Rechner.",
+			"noRedCommit": "Kein `{{prefix}}:`-Commit auf dem Branch: Der Beweisbefehl konnte nicht vor der Arbeit ausgeführt werden. Committe zuerst den fehlschlagenden Test allein, mit einem Betreff, der mit `{{prefix}}:` beginnt.",
+			"redCheckout": "Der Worktree konnte nicht umgeschaltet werden, um den roten Beweis erneut auszuführen: {{error}}",
+			"redPassed": "`{{check}}` besteht schon auf dem `test(red)`-Commit {{commit}}, vor der Arbeit: Der Test beweist nichts. Er muss aus dem Grund fehlschlagen, den die Aufgabe behebt."
 		},
 		"badCommit": "„{{commit}}“ ist keine Commit-Kennung."
 	},

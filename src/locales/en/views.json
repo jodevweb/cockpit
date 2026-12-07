@@ -724,7 +724,9 @@
 			"fullReviewLaunched": "{{title}} — full review started.",
 			"fullReview": "Review all",
 			"orphanTitle": "No runner attached to this task: restart it from scratch",
-			"runnerRelaunched": "{{title}} — runner restarted."
+			"runnerRelaunched": "{{title}} — runner restarted.",
+			"proven": "red → green",
+			"provenTitle": "`{{check}}` failed on the test(red) commit {{commit}}, then passed on the delivered branch."
 		},
 		"form": {
 			"role": "Role",
@@ -746,6 +748,17 @@
 			"running": "checks running",
 			"passed": "checks pass",
 			"failed": "checks fail"
+		},
+		"retro": {
+			"title": "Retro — for the next mission",
+			"adopt": "Add to the gates",
+			"adopted": "Gate added: it runs from the next task on.",
+			"inGates": "in the gates",
+			"kind": {
+				"check": "check",
+				"standard": "standard",
+				"navigation": "navigation"
+			}
 		}
 	},
 	"permanence": {

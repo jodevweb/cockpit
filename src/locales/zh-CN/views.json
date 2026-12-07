@@ -669,7 +669,9 @@
 			"fullReviewLaunched": "{{title}} — 完整审查已开始。",
 			"fullReview": "全部审查",
 			"orphanTitle": "此子任务没有分配执行者：从头重新启动",
-			"runnerRelaunched": "{{title}} — 执行者已重新启动。"
+			"runnerRelaunched": "{{title}} — 执行者已重新启动。",
+			"proven": "红 → 绿",
+			"provenTitle": "`{{check}}` 在 test(red) 提交 {{commit}} 上失败，随后在交付的分支上通过。"
 		},
 		"form": {
 			"role": "角色",
@@ -691,6 +693,17 @@
 			"running": "检查中",
 			"passed": "检查通过",
 			"failed": "检查未通过"
+		},
+		"retro": {
+			"title": "复盘 — 为下一个任务",
+			"adopt": "加入集成前检查",
+			"adopted": "检查已加入：从下一个子任务开始运行。",
+			"inGates": "已在检查中",
+			"kind": {
+				"check": "检查",
+				"standard": "规则",
+				"navigation": "指引"
+			}
 		}
 	},
 	"permanence": {
