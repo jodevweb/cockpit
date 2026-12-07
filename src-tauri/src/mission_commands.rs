@@ -1454,6 +1454,8 @@ pub(crate) fn proof_instructions(task: &mission::Task) -> String {
 			 2. Run it, watch it fail for the right reason, and commit the test alone with a subject \
 			 starting with `test(red):`.\n\
 			 3. Implement just enough to make it pass, then commit.\n\
+			 Sent back for a rework, start again at step 1 with a test for the defect reported: \
+			 Cockpit replays your latest `test(red):` commit.\n\
 			 Cockpit replays both: on your `test(red):` commit the command must fail, on your branch \
 			 it must pass. A test that passes before your work proves nothing and blocks the merge.\n\n",
 			check = task.check.trim()

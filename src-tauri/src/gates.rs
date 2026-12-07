@@ -99,10 +99,15 @@ pub fn commands_for_task(repo: &str, task: &mission::Task) -> Vec<String> {
 /// Le préfixe du commit qui pose la preuve avant le travail.
 pub const RED_PREFIX: &str = "test(red)";
 
-/// Le premier commit `test(red)` d'une liste `sha<TAB>sujet`, dans l'ordre
+/// Le dernier commit `test(red)` d'une liste `sha<TAB>sujet`, dans l'ordre
 /// chronologique. Pur.
+///
+/// Le dernier, pas le premier : une reprise commence par un nouveau test
+/// rouge, celui du défaut renvoyé. Rejouer le premier — vu sur une vraie
+/// mission, où l'exécutant avait posé un `test(red)` pour le nom de fichier en
+/// reprise — prouvait encore le test d'origine, jamais celui de la correction.
 pub fn red_commit_in(log: &str) -> Option<String> {
-	log.lines().find_map(|line| {
+	log.lines().rev().find_map(|line| {
 		let (sha, subject) = line.split_once('\t')?;
 		subject
 			.trim()
@@ -649,12 +654,13 @@ mod tests {
 		assert!(!Gate::Passed.holds());
 		assert!(!Gate::None.holds());
 	}
-	/// Le commit rouge est le premier `test(red)` de la branche, quelle que
-	/// soit la casse ; sans lui, pas de preuve.
+
+	/// Le commit rouge est le dernier `test(red)` de la branche — celui de la
+	/// dernière reprise —, quelle que soit la casse ; sans lui, pas de preuve.
 	#[test]
-	fn le_commit_rouge_est_le_premier_test_red() {
-		let log = "aaa\tfeat: prépare\nbbb\tTest(red): le total arrondit chaque ligne\nccc\ttest(red): un autre\n";
-		assert_eq!(red_commit_in(log), Some("bbb".into()));
+	fn le_commit_rouge_est_le_dernier_test_red() {
+		let log = "aaa\tfeat: prépare\nbbb\tTest(red): le total arrondit chaque ligne\nccc\tfix: arrondi\nddd\ttest(red): le défaut renvoyé en reprise\n";
+		assert_eq!(red_commit_in(log), Some("ddd".into()));
 		assert_eq!(red_commit_in("aaa\tfeat: tout d'un coup\n"), None);
 	}
 
