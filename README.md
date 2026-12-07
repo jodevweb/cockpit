@@ -49,19 +49,31 @@ of it**.
 
 1. **A ticket.** From GitHub, GitLab or Linear — or written right in Cockpit,
    no tracker needed.
-2. **You agree before anything starts.** The lead agent says what it
-   understood, then its approach, then its breakdown into tasks. It asks its
-   questions; your answers are kept.
-3. **Each task in its own worktree.** One worker per task, on its own branch.
-   Nothing touches your working copy.
+2. **You decide the product before anything is built.** The lead agent says
+   what it understood, then writes a spec — the problem, the user stories,
+   where it will be tested, what is out of scope — then breaks it into
+   vertical slices. It asks the decisions it cannot make alone, a few at a
+   time, each with the answer it recommends; your answers are kept, and the
+   domain terms you approve go into `GLOSSARY.md` and every agent's
+   instructions.
+3. **Each task in its own worktree.** One worker per task, on its own branch,
+   with its acceptance criteria and the command that proves them. A task that
+   builds on others starts once they have delivered, with their work merged
+   in. Nothing touches your working copy.
 4. **Your checks decide, not the agent.** A task is integrated only once the
-   repository's checks pass, on an exit code. When they fail, the lead sends
-   the task back with their output — up to three attempts — and the mission
-   graph shows the loop.
+   repository's checks pass, on an exit code. When a task has a proof
+   command, Cockpit first replays it on the worker's `test(red):` commit,
+   where it must fail, then on the delivered branch, where it must pass. When
+   checks fail, the lead sends the task back with their output — up to three
+   attempts — and the mission graph shows the loop. Reviewers judge each task
+   against its spec, then against the repository's standards.
 5. **Everything is replayable.** The mission's history keeps every step: what
    was proposed and answered, each check's output, and the diff as it was at
    that moment.
-6. **A pull request**, with its delivery dossier — or, for a repository with
+6. **A retro.** Before the pull request, the lead proposes what would have
+   caught the reworks earlier: a check you add to the gates in one click, a
+   rule for `CODING_STANDARDS.md`, a pointer for the next agent.
+7. **A pull request**, with its delivery dossier — or, for a repository with
    no remote, a local merge.
 
 <table>
@@ -329,7 +341,7 @@ The top bar holds the screens you use all day; the others are in the
 | **Free agents**   | Agents launched outside any project, in a folder of your choice.                                                                  |
 | **Decisions**     | Everything waiting for your answer: permissions, questions, plans to approve.                                                     |
 | **Recap**         | What happened over the past hour, three hours or day, told visually.                                                              |
-| **Missions**      | One ticket, one plan, several workers: you confirm what the lead agent understood, its approach, its breakdown; each worker gets its own branch and worktree; repository checks gate every delivery; the pull request carries a delivery dossier. |
+| **Missions**      | One ticket, one spec, several workers: you confirm what the lead agent understood, its spec, its breakdown; each worker gets its own branch and worktree; repository checks gate every delivery; the pull request carries a delivery dossier. |
 | *Workshop*        | **Today**, **Permanence** (an agent on call, within hours and budgets you set), **AI agents** (every Claude Code session, its timeline, its tools), **Documents**, **Impact** (what each change in flight implies), **Worktrees**, **Git**, **Scripts**, **Servers** (development servers listening, and the worktree each one came from), **Settings**. |
 
 ## Shortcuts
@@ -578,6 +590,13 @@ comments are written in French. For a security vulnerability, use the private
 report described in [SECURITY.md](SECURITY.md), not a public issue. Publishing
 a version is reserved for the maintainer: see
 [docs/RELEASING.md](docs/RELEASING.md).
+
+## Credits
+
+The product steps of a guided mission — grilling rounds with a recommended
+answer, the domain glossary, the spec, tracer-bullet slices, red-then-green
+proof and the two-axis review — adapt
+[Matt Pocock's skills](https://github.com/mattpocock/skills) (MIT).
 
 ## License
 

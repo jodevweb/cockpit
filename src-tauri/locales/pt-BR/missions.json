@@ -4,12 +4,13 @@
 		"branchInMainRepo": "`{{branch}}` está em checkout no repositório principal (`{{path}}`). O Cockpit nunca escreve ali: mude esse repositório para outra branch e a missão será retomada no próprio worktree.",
 		"folderOnOtherBranch": "`{{path}}` já existe, mas está em `{{current}}`, não em `{{branch}}`. Mova essa pasta ou coloque-a de volta na branch certa: o Cockpit não vai lançar nada ali enquanto ela não estiver na branch da tarefa.",
 		"noBranch": "sem branch",
-		"noIntegrationBranch": "A missão não tem branch de integração."
+		"noIntegrationBranch": "A missão não tem branch de integração.",
+		"dependencyConflict": "“{{task}}” (`{{branch}}`) não se mescla de forma limpa no worktree desta tarefa: {{error}}. O agente principal precisa resolver isso antes que a tarefa possa começar."
 	},
 	"mission": {
 		"step": {
 			"understanding": "entendimento",
-			"approach": "abordagem",
+			"approach": "spec",
 			"split": "divisão"
 		},
 		"unknown": "Missão desconhecida: {{id}}",
@@ -53,14 +54,19 @@
 		"taskWithoutId": "Tarefa sem identificador: nenhum executor pode ser vinculado a ela.",
 		"blocked": {
 			"unknownBase": "Ela parte de `{{base}}`, que não é a branch de nenhuma tarefa deste plano. Replaneje-a para partir da branch de integração.",
-			"baseExhausted": "A tarefa da qual ela parte (`{{base}}`) esgotou seus retrabalhos: ela não vai entregar."
+			"baseExhausted": "A tarefa da qual ela parte (`{{base}}`) esgotou seus retrabalhos: ela não vai entregar.",
+			"unknownDependency": "Ela vem depois de `{{task}}`, que não é uma tarefa deste plano. Replaneje-a.",
+			"dependencyExhausted": "“{{task}}”, da qual ela depende, esgotou seus retrabalhos: ela não vai entregar."
 		},
 		"gate": {
 			"running": "Verificações do repositório em andamento: {{commands}}",
 			"timedOut": "Interrompida após {{minutes}} min sem terminar.",
 			"launchFailed": "Não foi possível iniciar a verificação: {{error}}",
 			"noWorktree": "As verificações não puderam ser executadas: o worktree da tarefa não existe mais ({{path}}).",
-			"noRuntime": "O isolamento de agentes está ativo, mas nem Docker nem OrbStack foi encontrado: as verificações não rodam na máquina no lugar deles."
+			"noRuntime": "O isolamento de agentes está ativo, mas nem Docker nem OrbStack foi encontrado: as verificações não rodam na máquina no lugar deles.",
+			"noRedCommit": "Nenhum commit `{{prefix}}:` na branch: o comando de prova não pôde ser executado antes do trabalho. Faça primeiro o commit do teste que falha, sozinho, com um assunto que comece com `{{prefix}}:`.",
+			"redCheckout": "Não foi possível trocar o worktree para reexecutar a prova vermelha: {{error}}",
+			"redPassed": "`{{check}}` já passa no commit `test(red)` {{commit}}, antes do trabalho: o teste não prova nada. Ele deve falhar pelo motivo que a tarefa corrige."
 		},
 		"badCommit": "\"{{commit}}\" não é um identificador de commit."
 	},

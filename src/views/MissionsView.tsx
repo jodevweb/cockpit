@@ -2,6 +2,7 @@ import clsx from "clsx";
 import {
 	BookOpen,
 	Bot,
+	Check,
 	ClipboardCopy,
 	Clock,
 	Coins,
@@ -22,6 +23,7 @@ import {
 	StopCircle,
 	ShieldAlert,
 	ShieldQuestion,
+	Sparkles,
 	Ticket,
 	Trash2,
 } from "lucide-react";
@@ -577,7 +579,7 @@ function MissionCard({
 	};
 
 	return (
-		<section className="panel flex flex-col gap-3 p-3">
+		<section className="panel flex flex-col gap-3 p-3" data-testid={`mission-card-${mission.id}`}>
 			<MissionCardHeader
 				mission={mission}
 				open={open}
@@ -1126,6 +1128,10 @@ function MissionDetails({
 			    coup, quand quelqu'un demande comment ça marche. */}
 			{mission.summary ? <MissionSummary mission={mission} summary={mission.summary} /> : null}
 
+			{/* Ce que la mission propose de changer pour que la suivante se passe
+			    mieux : une porte se reprend d'un clic, le reste se lit. */}
+			{(mission.retro ?? []).length > 0 ? <MissionRetro mission={mission} onChange={onChange} /> : null}
+
 			{mission.plan ? (
 				<div className="rounded-lg border border-accent/25 bg-accent/[0.06] p-2.5">
 					<div className="mb-1 text-[10px] font-semibold tracking-[0.08em] text-accent-soft uppercase">
@@ -1187,6 +1193,68 @@ function MissionDetails({
 			) : null}
 			<MissionHistory missionId={mission.id} />
 		</>
+	);
+}
+
+/**
+ * La retro de la mission : ce qui aurait évité ses reprises et ses portes
+ * rouges. Une erreur qu'une machine sait voir devient une porte — on la
+ * reprend d'un clic, et elle jouera dès la tâche suivante.
+ */
+function MissionRetro({ mission, onChange }: { mission: Mission; onChange: () => void }) {
+	const { notify } = useCockpit();
+	const { t } = useTranslation("views");
+	const [busy, setBusy] = useState<number | null>(null);
+	const adopt = async (index: number) => {
+		setBusy(index);
+		try {
+			await api.missions.retroAdopt(mission.id, index);
+			notify(t("missions.retro.adopted"));
+			onChange();
+		} catch (error) {
+			notify(String(error));
+		} finally {
+			setBusy(null);
+		}
+	};
+	return (
+		<div className="rounded-lg border border-info/25 bg-info/[0.05] p-3">
+			<div className="mb-2 flex items-center gap-2">
+				<Sparkles size={12} className="shrink-0 text-info" />
+				<span className="text-[10px] font-semibold tracking-[0.08em] text-info uppercase">
+					{t("missions.retro.title")}
+				</span>
+			</div>
+			<ul className="flex flex-col gap-2">
+				{mission.retro.map((item, index) => (
+					<li key={`${item.kind}-${index}`} className="flex items-start gap-2">
+						<Badge tone={item.kind === "check" ? "success" : item.kind === "standard" ? "info" : "neutral"}>
+							{t(`missions.retro.kind.${item.kind}`)}
+						</Badge>
+						<div className="min-w-0 flex-1">
+							<p className="text-selectable text-[11.5px] leading-relaxed text-ink-muted">{item.text}</p>
+							{item.command ? (
+								<code className="mt-1 inline-block rounded bg-raised px-1.5 py-0.5 font-mono text-[10.5px] text-ink">
+									{item.command}
+								</code>
+							) : null}
+						</div>
+						{item.kind === "check" && item.command ? (
+							item.adopted ? (
+								<span className="flex items-center gap-1 text-[10.5px] text-success">
+									<Check size={11} />
+									{t("missions.retro.inGates")}
+								</span>
+							) : (
+								<Button size="sm" loading={busy === index} onClick={() => void adopt(index)}>
+									{t("missions.retro.adopt")}
+								</Button>
+							)
+						) : null}
+					</li>
+				))}
+			</ul>
+		</div>
 	);
 }
 
@@ -1601,6 +1669,15 @@ function TaskRow({
 						<span title={task.gateOutput || undefined}>{t(`missions.gates.${task.gate}`)}</span>
 					</Badge>
 				) : null}
+				{/* Rouge avant vert, rejoué par le cockpit : la commande de preuve a
+				    échoué sur le commit `test(red)`, puis passé sur le rendu. */}
+				{task.redCommit && task.gate === "passed" ? (
+					<Badge tone="success">
+						<span title={t("missions.task.provenTitle", { check: task.check, commit: task.redCommit.slice(0, 8) })}>
+							{t("missions.task.proven")}
+						</span>
+					</Badge>
+				) : null}
 				{VERDICTS[task.verdict] ? (
 					<Badge tone={VERDICTS[task.verdict].tone}>
 						{t(`missions.verdicts.${task.verdict}`)}
@@ -1739,6 +1816,10 @@ function TaskForm({ mission, onDone }: { mission: Mission; onDone: () => void })
 				gate: "none",
 				gateOutput: "",
 				gateCommit: "",
+				after: [],
+				acceptance: [],
+				check: "",
+				redCommit: "",
 			});
 			onDone();
 		} catch (error) {

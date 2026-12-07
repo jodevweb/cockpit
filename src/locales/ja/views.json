@@ -669,7 +669,9 @@
 			"fullReviewLaunched": "{{title}} — 全体レビューを開始しました。",
 			"fullReview": "すべてレビュー",
 			"orphanTitle": "このタスクには実行役が割り当てられていません：最初から再起動してください",
-			"runnerRelaunched": "{{title}} — 実行役を再起動しました。"
+			"runnerRelaunched": "{{title}} — 実行役を再起動しました。",
+			"proven": "赤 → 緑",
+			"provenTitle": "`{{check}}` は test(red) コミット {{commit}} で失敗し、その後、納品されたブランチで通りました。"
 		},
 		"form": {
 			"role": "ロール",
@@ -691,6 +693,17 @@
 			"running": "チェック中",
 			"passed": "チェック合格",
 			"failed": "チェック失敗"
+		},
+		"retro": {
+			"title": "ふりかえり — 次のミッションのために",
+			"adopt": "統合前のチェックに追加",
+			"adopted": "チェックを追加しました：次のタスクから実行されます。",
+			"inGates": "チェックに追加済み",
+			"kind": {
+				"check": "チェック",
+				"standard": "ルール",
+				"navigation": "道しるべ"
+			}
 		}
 	},
 	"permanence": {

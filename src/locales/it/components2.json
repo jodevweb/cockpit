@@ -219,7 +219,7 @@
 	"missionJourney": {
 		"journey": {
 			"understanding": "Comprensione",
-			"approach": "Approccio",
+			"approach": "Spec",
 			"split": "Suddivisione",
 			"execution": "Esecuzione",
 			"delivery": "Consegna"
@@ -227,19 +227,19 @@
 		"copy": {
 			"understanding": {
 				"working": "L'agente principale sta leggendo il ticket",
-				"workingHint": "Leggilo anche tu a sinistra. Tra poco ti dirà cosa ha capito — dieci righe al massimo, con le sue domande a parte.",
+				"workingHint": "Leggilo anche tu a sinistra. Tra poco ti dirà cosa ha capito — dieci righe al massimo — e ti porrà le decisioni che non può prendere da solo, ciascuna con la risposta che raccomanda.",
 				"proposal": "Cosa ha capito l'agente principale",
-				"approve": "Approva — passa all'approccio"
+				"approve": "Approva — passa alla spec"
 			},
 			"approach": {
-				"working": "L'agente principale prepara il suo approccio",
-				"workingHint": "Come intende procedere: i passi, i punti del codice, l'ordine, i rischi. Ancora nessuna suddivisione tra esecutori.",
-				"proposal": "L'approccio proposto",
+				"working": "L'agente principale sta scrivendo la spec",
+				"workingHint": "Cosa costruiamo, per chi e come sapremo che funziona: il problema, le user story, i punti di test, cosa resta fuori dal perimetro. Niente codice né file — è il compito della suddivisione.",
+				"proposal": "La spec proposta",
 				"approve": "Approva — passa alla suddivisione"
 			},
 			"split": {
 				"working": "L'agente principale suddivide il lavoro",
-				"workingHint": "Chi fa cosa, dove e in che ordine — fedele all'approccio che hai approvato. Niente parte prima del tuo accordo.",
+				"workingHint": "Fette verticali fedeli alla spec che hai approvato: ogni compito con i suoi criteri di accettazione, il comando che li prova e i compiti che attende. Niente parte prima del tuo accordo.",
 				"proposal": "La suddivisione proposta",
 				"approve": "Approva — avvia gli esecutori"
 			}
@@ -297,7 +297,10 @@
 			"wholeRepoNoScope": "l'intero repository — nessun perimetro dichiarato",
 			"after": "parte dopo “{{title}}”",
 			"hideBrief": "Nascondi il dossier di contesto",
-			"readBrief": "Leggi il suo dossier di contesto completo"
+			"readBrief": "Leggi il suo dossier di contesto completo",
+			"check": "provato da",
+			"checkTitle": "Cockpit esegue questo comando sul commit test(red) dell'esecutore, dove deve fallire, poi sul suo branch, dove deve passare.",
+			"noCheck": "nessun comando di prova: solo la revisione lo giudicherà"
 		},
 		"decision": {
 			"splitApproved": "Suddivisione approvata — gli esecutori sono partiti.",
@@ -309,7 +312,7 @@
 			"feedbackLabel": "Una precisazione, una correzione?",
 			"placeholder": {
 				"understanding": "Es.: non è la schermata di amministrazione il bersaglio, è l'area clienti.",
-				"approach": "Es.: riusa il servizio di esportazione esistente invece di crearne uno.",
+				"approach": "Es.: un cliente senza fattura in quel mese non deve ricevere un file vuoto.",
 				"split": "Es.: unisci le due attività front-end, toccano gli stessi file."
 			},
 			"unanswered_one": "{{count}} domanda senza risposta: se approvi, l'agente principale deciderà da solo.",
@@ -317,7 +320,11 @@
 			"withFeedback": "Approvando trasmetti anche la tua precisazione.",
 			"nothingWithoutYou": "Niente parte senza la tua approvazione.",
 			"correctTitle": "Scrivi cosa non va: senza un motivo, l'agente principale rifarebbe la stessa proposta.",
-			"requestVersion": "Chiedi una nuova versione"
+			"requestVersion": "Chiedi una nuova versione",
+			"acceptAll": "Accetta tutte le raccomandazioni",
+			"recommended": "Consigliato:",
+			"accept": "Accetta",
+			"sendAnswers": "Invia le mie risposte"
 		},
 		"verdict": {
 			"approved": "Approvato",
@@ -335,6 +342,20 @@
 			"assignee": "Assegnato a {{name}}",
 			"noDescription": "Nessuna descrizione.",
 			"comments": "Commenti · {{count}}"
+		},
+		"spec": {
+			"problem": "Problema",
+			"solution": "Soluzione",
+			"storiesTitle": "User story",
+			"stories_one": "{{count}} storia",
+			"stories_other": "{{count}} storie",
+			"seams": "Dove sarà testato",
+			"outOfScope": "Fuori perimetro"
+		},
+		"terms": {
+			"title": "Vocabolario del dominio",
+			"hint": "Approvati con questa fase, questi termini entrano in GLOSSARY.md e nelle istruzioni di ogni agente.",
+			"avoid": "Da evitare: {{words}}"
 		}
 	},
 	"workspaceTiles": {

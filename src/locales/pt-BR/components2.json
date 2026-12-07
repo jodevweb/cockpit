@@ -219,7 +219,7 @@
 	"missionJourney": {
 		"journey": {
 			"understanding": "Entendimento",
-			"approach": "Abordagem",
+			"approach": "Spec",
 			"split": "Divisão",
 			"execution": "Execução",
 			"delivery": "Entrega"
@@ -227,19 +227,19 @@
 		"copy": {
 			"understanding": {
 				"working": "O agente principal está lendo o ticket",
-				"workingHint": "Leia-o à esquerda ao mesmo tempo. Em instantes, ele vai dizer o que entendeu — dez linhas no máximo, com as perguntas à parte.",
+				"workingHint": "Leia-o à esquerda ao mesmo tempo. Em instantes, ele vai dizer o que entendeu — dez linhas no máximo — e trazer as decisões que não pode tomar sozinho, cada uma com a resposta que recomenda.",
 				"proposal": "O que o agente principal entendeu",
-				"approve": "Aprovar — passar para a abordagem"
+				"approve": "Aprovar — passar para a spec"
 			},
 			"approach": {
-				"working": "O agente principal está preparando a abordagem",
-				"workingHint": "Como ele pretende fazer: as etapas, os lugares no código, a ordem, os riscos. Ainda sem divisão entre executores.",
-				"proposal": "A abordagem proposta",
+				"working": "O agente principal está escrevendo a spec",
+				"workingHint": "O que vamos construir, para quem e como saberemos que funciona: o problema, as histórias de usuário, os pontos de teste, o que fica fora do escopo. Nem código nem arquivos — isso é trabalho da divisão.",
+				"proposal": "A spec proposta",
 				"approve": "Aprovar — passar para a divisão"
 			},
 			"split": {
 				"working": "O agente principal está dividindo o trabalho",
-				"workingHint": "Quem faz o quê, onde e em que ordem — fiel à abordagem que você aprovou. Nada começa antes de você concordar.",
+				"workingHint": "Fatias verticais fiéis à spec que você aprovou: cada tarefa com seus critérios de aceitação, o comando que os prova e as tarefas que ela espera. Nada começa antes de você concordar.",
 				"proposal": "A divisão proposta",
 				"approve": "Aprovar — lançar os executores"
 			}
@@ -297,7 +297,10 @@
 			"wholeRepoNoScope": "o repositório inteiro — nenhum escopo declarado",
 			"after": "começa depois de “{{title}}”",
 			"hideBrief": "Ocultar o briefing",
-			"readBrief": "Ler o briefing completo"
+			"readBrief": "Ler o briefing completo",
+			"check": "provado por",
+			"checkTitle": "O Cockpit executa este comando no commit test(red) do executor, onde ele deve falhar, e depois na branch dele, onde deve passar.",
+			"noCheck": "sem comando de prova: só a revisão vai julgar"
 		},
 		"decision": {
 			"splitApproved": "Divisão aprovada — os executores partiram.",
@@ -309,7 +312,7 @@
 			"feedbackLabel": "Um esclarecimento, uma correção?",
 			"placeholder": {
 				"understanding": "Ex.: não é a tela de admin que está em questão, é a área do cliente.",
-				"approach": "Ex.: reutilize o serviço de exportação existente em vez de criar um.",
+				"approach": "Ex.: um cliente sem fatura naquele mês não deve receber um arquivo vazio.",
 				"split": "Ex.: junte as duas tarefas de front-end, elas mexem nos mesmos arquivos."
 			},
 			"unanswered_one": "{{count}} pergunta sem resposta: se você aprovar, o agente principal decidirá sozinho.",
@@ -317,7 +320,11 @@
 			"withFeedback": "Aprovar também repassa o seu esclarecimento.",
 			"nothingWithoutYou": "Nada sai sem a sua aprovação.",
 			"correctTitle": "Escreva o que está errado: sem um motivo, o agente principal faria a mesma proposta de novo.",
-			"requestVersion": "Pedir uma nova versão"
+			"requestVersion": "Pedir uma nova versão",
+			"acceptAll": "Aceitar todas as recomendações",
+			"recommended": "Recomendado:",
+			"accept": "Aceitar",
+			"sendAnswers": "Enviar minhas respostas"
 		},
 		"verdict": {
 			"approved": "Aprovado",
@@ -335,6 +342,20 @@
 			"assignee": "Atribuído a {{name}}",
 			"noDescription": "Sem descrição.",
 			"comments": "Comentários · {{count}}"
+		},
+		"spec": {
+			"problem": "Problema",
+			"solution": "Solução",
+			"storiesTitle": "Histórias de usuário",
+			"stories_one": "{{count}} história",
+			"stories_other": "{{count}} histórias",
+			"seams": "Onde será testado",
+			"outOfScope": "Fora do escopo"
+		},
+		"terms": {
+			"title": "Vocabulário do domínio",
+			"hint": "Aprovados com esta etapa, estes termos entram no GLOSSARY.md e nas instruções de cada agente.",
+			"avoid": "Evitar: {{words}}"
 		}
 	},
 	"workspaceTiles": {

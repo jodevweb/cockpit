@@ -411,7 +411,10 @@
 			"revivalsExhaustedDetail": "Il master è stato riavviato {{count}} volte senza che nulla si muovesse (attività, controlli, pull request). Guarda cosa lo blocca — una pull request che non si apre, un conflitto — poi riprendi la missione.",
 			"noRemote": "Missione in pausa: nessun remote per aprire la pull request",
 			"noRemoteDetail": "Tutti i compiti sono integrati, ma il repository non ha remote: nessuna pull request può aprirsi. Concludi la missione in locale dalla sua scheda.",
-			"localMergeMessage": "Missione «{{title}}»"
+			"localMergeMessage": "Missione «{{title}}»",
+			"glossaryNotWritten": "Glossario non scritto",
+			"retroUnknown": "Questa proposta di retro non esiste più.",
+			"retroNotACheck": "Solo un controllo con il suo comando può essere aggiunto ai controlli."
 		},
 		"quoted": "“{{text}}”",
 		"tailscaleDown": "Tailscale non risponde."

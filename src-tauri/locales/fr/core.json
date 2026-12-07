@@ -411,7 +411,10 @@
 			"revivalsExhaustedDetail": "Le maître a été relancé {{count}} fois sans que rien ne bouge (tâches, vérifications, pull request). Regarde ce qui le bloque — une pull request qui ne peut pas s'ouvrir, un conflit — puis reprends la mission.",
 			"noRemote": "Mission en pause : pas de remote pour ouvrir la pull request",
 			"noRemoteDetail": "Toutes les tâches sont intégrées, mais le dépôt n'a pas de remote : aucune pull request ne peut s'ouvrir. Termine la mission en local depuis sa carte.",
-			"localMergeMessage": "Mission « {{title}} »"
+			"localMergeMessage": "Mission « {{title}} »",
+			"glossaryNotWritten": "Glossaire non écrit",
+			"retroUnknown": "Cette proposition de retro n'existe plus.",
+			"retroNotACheck": "Seule une vérification avec sa commande peut rejoindre les portes."
 		},
 		"quoted": "« {{text}} »",
 		"tailscaleDown": "Tailscale ne répond pas."

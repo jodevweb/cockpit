@@ -261,3 +261,66 @@ test("le rejeu montre ses cas, son rapport, et compte les essais avant de lancer
 	await expect(page.getByText(/^2 trial\(s\)/).first()).toBeVisible();
 	expect(errors).toEqual([]);
 });
+
+/** Ouvre le parcours d'une mission guidée depuis sa carte, sur l'écran des missions. */
+async function openJourney(page: Page, id: string) {
+	await page.goto("/");
+	await topTab(page, "Missions").click();
+	await page
+		.getByTestId(`mission-card-${id}`)
+		.getByRole("button", { name: /^(Your turn|Journey)/ })
+		.click();
+}
+
+test("la compréhension pose ses questions avec une réponse recommandée, et propose ses termes", async ({ page }) => {
+	const errors = watchErrors(page);
+	await openJourney(page, "m0");
+	await expect(page.getByText("Recommended:").first()).toBeVisible();
+	// Les termes proposés : ils rejoindront GLOSSARY.md avec l'accord.
+	const terms = page.getByTestId("terms-proposal");
+	await expect(terms).toContainText("Delivery window");
+	await expect(terms).toContainText("Avoid: ETA, delivery date");
+	// Tout accepter remplit les réponses avec les recommandations : c'est
+	// alors le tour suivant qu'on demande, pas une autre version.
+	await page.getByRole("button", { name: "Accept all recommendations" }).click();
+	await expect(page.getByPlaceholder("Your answer…").first()).toHaveValue(/past 2 pm/);
+	await expect(page.getByRole("button", { name: "Send my answers" })).toBeEnabled();
+	expect(errors).toEqual([]);
+});
+
+test("la spec se lit en sections : problème, histoires, points de test, hors périmètre", async ({ page }) => {
+	const errors = watchErrors(page);
+	await openJourney(page, "m4");
+	const spec = page.getByTestId("spec-proposal");
+	await expect(spec).toContainText("The proposed spec");
+	await expect(spec).toContainText("4 stories");
+	await expect(spec).toContainText("As a customer, I want to export my invoices of a month as CSV");
+	await expect(spec).toContainText("Where it will be tested");
+	await expect(spec).toContainText("PDF export.");
+	await expect(page.getByRole("button", { name: "Approve — move on to the breakdown" })).toBeVisible();
+	expect(errors).toEqual([]);
+});
+
+test("chaque tâche du découpage porte ses critères, sa preuve et ses prérequis", async ({ page }) => {
+	const errors = watchErrors(page);
+	await openJourney(page, "m2");
+	await expect(
+		page.getByText("Points reserved by an order are back on the balance once its payment fails.").first(),
+	).toBeVisible();
+	await expect(page.getByText("pnpm vitest run apps/api/loyalty/release.test.ts").first()).toBeVisible();
+	// L'écran attend le lot de l'API : son prérequis est nommé.
+	await expect(page.getByText("starts after “Release reserved points when a payment fails”").first()).toBeVisible();
+	expect(errors).toEqual([]);
+});
+
+test("la retro propose une porte, reprise d'un clic", async ({ page }) => {
+	const errors = watchErrors(page);
+	await page.goto("/");
+	await topTab(page, "Missions").click();
+	await page.getByText("Shard the e2e test suite", { exact: true }).first().click();
+	await expect(page.getByText("Retro — for the next mission")).toBeVisible();
+	await expect(page.getByText("pnpm lint --rule no-cross-shard-import")).toBeVisible();
+	await page.getByRole("button", { name: "Add to the gates" }).click();
+	await expect(page.getByText("in the gates", { exact: true })).toBeVisible();
+	expect(errors).toEqual([]);
+});

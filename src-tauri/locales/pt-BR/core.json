@@ -411,7 +411,10 @@
 			"revivalsExhaustedDetail": "O agente principal foi reiniciado {{count}} vezes sem que nada avançasse (tarefas, verificações, pull request). Veja o que o bloqueia — uma pull request que não abre, um conflito — e retome a missão.",
 			"noRemote": "Missão pausada: sem remoto para abrir o pull request",
 			"noRemoteDetail": "Todas as tarefas estão integradas, mas o repositório não tem remoto: nenhum pull request pode ser aberto. Conclua a missão localmente pelo seu cartão.",
-			"localMergeMessage": "Missão «{{title}}»"
+			"localMergeMessage": "Missão «{{title}}»",
+			"glossaryNotWritten": "Glossário não escrito",
+			"retroUnknown": "Esta proposta de retro não existe mais.",
+			"retroNotACheck": "Só uma verificação com seu comando pode entrar nas verificações."
 		},
 		"quoted": "“{{text}}”",
 		"tailscaleDown": "O Tailscale não está respondendo."

@@ -28,10 +28,11 @@ use serde::{Deserialize, Serialize};
 /// Où en est une mission dans son cycle de vie.
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[cfg_attr(test, ts(export))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub enum MissionState {
 	/// Parcours guidé : le maître lit le ticket et formule ce qu'il en comprend.
+	#[default]
 	Understanding,
 	/// Sa compréhension attend d'être validée — ou corrigée.
 	AwaitingUnderstanding,
@@ -55,9 +56,10 @@ pub enum MissionState {
 
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[cfg_attr(test, ts(export))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub enum TaskState {
+	#[default]
 	Planned,
 	Running,
 	/// L'exécutant a fini ; ses commits attendent d'être intégrés.
@@ -69,7 +71,7 @@ pub enum TaskState {
 /// Une tâche confiée à un exécutant.
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[cfg_attr(test, ts(export, rename = "MissionTask"))]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Task {
 	pub id: String,
@@ -178,6 +180,32 @@ pub struct Task {
 	/// échoué, ni le rouvrir. Vide quand il n'a pas pu être lu.
 	#[serde(default)]
 	pub gate_commit: String,
+	/// Les tâches sœurs qui doivent avoir livré avant que celle-ci parte.
+	///
+	/// La `base` ne savait dire qu'une dépendance, sous la forme d'un nom de
+	/// branche : un lot qui avait besoin du schéma *et* de l'API devait partir
+	/// de l'une et deviner l'autre. Ce sont des identifiants de tâches, résolus
+	/// à la lecture du plan ; leurs branches sont fusionnées dans le worktree
+	/// au lancement (`orchestrator::merge_dependencies`).
+	#[serde(default)]
+	pub after: Vec<String>,
+	/// Ce qui doit être vrai quand la tâche est finie, vu de l'utilisateur.
+	///
+	/// Un brief dit quoi faire ; il ne disait pas quand s'arrêter, ni à quoi la
+	/// relecture devait mesurer le rendu. Chaque critère se vérifie seul.
+	#[serde(default)]
+	pub acceptance: Vec<String>,
+	/// La commande qui prouve les critères : elle doit échouer avant le
+	/// travail et passer après. Vide = pas de preuve exigée.
+	///
+	/// C'est le « rouge avant vert » vérifié par le cockpit plutôt que promis
+	/// par l'exécutant : voir `gates::prove_red`.
+	#[serde(default)]
+	pub check: String,
+	/// Le commit `test(red):` sur lequel `check` a bien échoué. Vide tant
+	/// que la preuve n'est pas faite.
+	#[serde(default)]
+	pub red_commit: String,
 }
 
 /// L'état des portes de vérification d'une tâche.
@@ -551,7 +579,7 @@ impl Step {
 	pub fn protocol_label(self) -> &'static str {
 		match self {
 			Step::Understanding => "understanding",
-			Step::Approach => "approach",
+			Step::Approach => "spec",
 			Step::Split => "breakdown",
 		}
 	}
@@ -560,7 +588,7 @@ impl Step {
 /// Une version de ce que le maître propose à une étape.
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[cfg_attr(test, ts(export, rename = "MissionDraft"))]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Draft {
 	pub text: String,
@@ -568,6 +596,23 @@ pub struct Draft {
 	/// noyée dans une synthèse se lit comme une certitude.
 	#[serde(default)]
 	pub questions: Vec<String>,
+	/// La réponse que le maître recommande, une par question, dans le même
+	/// ordre ; vide quand il n'en a pas.
+	///
+	/// Une question sans recommandation fait travailler l'humain à la place de
+	/// l'agent : il doit refaire l'analyse pour répondre. Avec elle, la plupart
+	/// des réponses se réduisent à « oui » — et le désaccord, quand il vient,
+	/// porte sur une proposition précise.
+	#[serde(default)]
+	pub recommendations: Vec<String>,
+	/// Les termes du domaine que le maître propose de fixer, à l'étape de la
+	/// compréhension. Approuvés avec elle, ils rejoignent le glossaire de la
+	/// mission puis le `GLOSSARY.md` du dépôt.
+	#[serde(default)]
+	pub terms: Vec<Term>,
+	/// La spec produit, à l'étape qui la porte. Le texte en est le rendu lisible.
+	#[serde(default)]
+	pub spec: Option<Spec>,
 	pub submitted_at: String,
 	/// La décision humaine sur cette version — posée une fois, jamais réécrite.
 	#[serde(default)]
@@ -590,9 +635,102 @@ pub struct Review {
 	pub at: String,
 }
 
+/// Un terme du domaine, tel qu'il doit être employé partout : dans la
+/// conversation, les consignes, les noms du code.
+///
+/// Un agent lâché dans un dépôt apprend le jargon au fil de l'eau, et dit en
+/// vingt mots ce qu'un terme dit en un — ou nomme deux fois la même chose de
+/// deux façons. Fixer le mot, et ceux qu'on écarte, coupe court aux deux.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(export, rename = "MissionTerm"))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Term {
+	pub term: String,
+	/// Ce que c'est, en une ou deux phrases — pas ce que fait le code.
+	pub definition: String,
+	/// Les mots qu'on n'emploie plus pour ce concept.
+	#[serde(default)]
+	pub avoid: Vec<String>,
+}
+
+/// La spec produit d'une mission : ce qu'on construit, pour qui, et comment on
+/// saura que c'est fait — sans dire où dans le code.
+///
+/// Elle remplace l'« approche » d'avant, qui listait des étapes et des
+/// fichiers : un humain y validait un comment qu'il n'avait pas à juger, et
+/// passait à côté du quoi. Les chemins de fichiers vieillissent en une
+/// semaine ; une user story reste vraie tant que le besoin l'est.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(export, rename = "MissionSpec"))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Spec {
+	/// Le problème, du point de vue de qui le vit.
+	pub problem: String,
+	/// La solution, du même point de vue.
+	pub solution: String,
+	/// « En tant que …, je veux …, afin de … » — une par comportement.
+	#[serde(default)]
+	pub stories: Vec<String>,
+	/// Les points où l'on testera le comportement, du plus haut possible.
+	/// Ce sont eux que les tâches prouveront (`Task::check`).
+	#[serde(default)]
+	pub seams: Vec<String>,
+	/// Ce que la mission ne fera pas — pour que personne ne le fasse « en passant ».
+	#[serde(default)]
+	pub out_of_scope: Vec<String>,
+}
+
+impl Spec {
+	/// Le rendu lisible de la spec : celui des consignes et de l'historique.
+	pub fn render(&self) -> String {
+		let mut text = format!("Problem: {}\nSolution: {}", self.problem.trim(), self.solution.trim());
+		let section = |title: &str, items: &[String]| -> String {
+			if items.is_empty() {
+				return String::new();
+			}
+			let lines = items
+				.iter()
+				.enumerate()
+				.map(|(rank, item)| format!("{}. {}", rank + 1, item.trim()))
+				.collect::<Vec<_>>()
+				.join("\n");
+			format!("\n{title}:\n{lines}")
+		};
+		text.push_str(&section("User stories", &self.stories));
+		text.push_str(&section("Test seams", &self.seams));
+		text.push_str(&section("Out of scope", &self.out_of_scope));
+		text
+	}
+}
+
+/// Une amélioration de l'environnement des agents, proposée en fin de mission.
+///
+/// Une erreur qu'une machine peut détecter n'a rien à faire dans une consigne :
+/// elle devient une porte, et ne se reproduit plus. Une erreur de jugement
+/// devient une règle pour la relecture, qui a le moins de contexte à porter.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(export, rename = "MissionRetro"))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RetroItem {
+	/// `check` (une commande à ajouter aux portes), `standard` (une règle de
+	/// relecture) ou `navigation` (un repère pour trouver plus vite).
+	pub kind: String,
+	/// Ce qui s'est passé, et ce que ça éviterait.
+	pub text: String,
+	/// Pour un `check` : la commande à jouer.
+	#[serde(default)]
+	pub command: String,
+	/// Déjà reprise dans les réglages du projet.
+	#[serde(default)]
+	pub adopted: bool,
+}
+
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[cfg_attr(test, ts(export))]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Mission {
 	pub id: String,
@@ -649,6 +787,13 @@ pub struct Mission {
 	/// portent `plan` et `tasks`.
 	#[serde(default)]
 	pub split: Vec<Draft>,
+	/// Les termes du domaine approuvés au fil de la mission. Chaque agent les
+	/// reçoit, et ils rejoignent le `GLOSSARY.md` de la branche d'intégration.
+	#[serde(default)]
+	pub glossary: Vec<Term>,
+	/// Ce que la mission propose de changer dans l'environnement des agents.
+	#[serde(default)]
+	pub retro: Vec<RetroItem>,
 	/// Pull request d'intégration, une fois ouverte.
 	#[serde(default)]
 	pub pr_url: String,
@@ -865,6 +1010,7 @@ pub fn create(title: &str, ticket: &str, ticket_url: &str, cwd: &str, branch: &s
 		tasks: Vec::new(),
 		created_at: now(),
 		updated_at: now(),
+		..Default::default()
 	};
 	save(&mission)?;
 	crate::mission_events::append(
@@ -966,6 +1112,8 @@ pub fn rework(id: &str, task_id: &str, reproche: &str, verifies: impl Fn(&str) -
 				entry.gate = Gate::None;
 				entry.gate_output.clear();
 				entry.gate_commit.clear();
+				// La preuve rouge parlait du rendu d'avant.
+				entry.red_commit.clear();
 				entry.note = crate::i18n::tf(
 					"mission.note.rework",
 					&[("count", &entry.attempts), ("reason", &reproche)],
@@ -1149,6 +1297,9 @@ fn preserve_progress(existing: &[Task], incoming: Vec<Task>) -> Vec<Task> {
 				brief: task.brief,
 				scope: task.scope,
 				base: task.base,
+				after: task.after,
+				acceptance: task.acceptance,
+				check: task.check,
 				..existant.clone()
 			},
 			None => task,
@@ -1179,6 +1330,7 @@ pub fn submit_plan(id: &str, plan: &str, mut tasks: Vec<Task>) -> Result<Mission
 				questions: Vec::new(),
 				submitted_at: now(),
 				review: None,
+				..Default::default()
 			});
 		}
 		mission.plan = plan;
@@ -1246,10 +1398,10 @@ pub fn plan_allowed(mission: &Mission) -> Result<()> {
 	match mission.state {
 		MissionState::Understanding | MissionState::AwaitingUnderstanding => Err(CockpitError::msg(
 			"Your understanding of the ticket is not approved yet: call `understand`, then \
-			 wait for the user's approval. The breakdown comes after the approach.",
+			 wait for the user's approval. The breakdown comes after the spec.",
 		)),
 		MissionState::Approaching | MissionState::AwaitingApproach => Err(CockpitError::msg(
-			"Your approach is not approved yet: call `approach`, then wait for the user's \
+			"Your spec is not approved yet: call `spec`, then wait for the user's \
 			 approval before splitting the work.",
 		)),
 		_ => Ok(()),
@@ -1288,11 +1440,97 @@ pub fn check_draft(step: Step, text: &str, questions: &[String]) -> Result<()> {
 	}
 	if questions.len() > 5 {
 		return Err(CockpitError::msg(
-			"More than five questions: ask the ones that really change the work, and settle \
-			 the rest yourself, saying so.",
+			"More than five questions in one round: ask the frontier — the ones whose answer \
+			 does not depend on another open question — and keep the rest for the next round.",
 		));
 	}
 	Ok(())
+}
+
+/// Refuse une spec qu'un humain ne pourrait pas valider d'un regard. Pure.
+///
+/// Les plafonds tiennent la spec du côté du produit : une histoire de quatre
+/// cents signes décrit une implémentation, et vingt-cinq histoires une
+/// mission qu'il fallait couper en deux.
+pub fn check_spec(spec: &Spec) -> Result<()> {
+	if spec.problem.trim().is_empty() || spec.solution.trim().is_empty() {
+		return Err(CockpitError::msg(
+			"A spec states the problem and the solution, both from the user's point of view.",
+		));
+	}
+	for (field, text, max) in [("problem", &spec.problem, 400), ("solution", &spec.solution, 600)] {
+		if text.chars().count() > max {
+			return Err(CockpitError::msg(format!(
+				"The {field} takes {} characters: {max} at most. Say it from the user's side; \
+				 the how belongs to the breakdown.",
+				text.chars().count()
+			)));
+		}
+	}
+	let stories: Vec<&String> = spec.stories.iter().filter(|story| !story.trim().is_empty()).collect();
+	if stories.is_empty() {
+		return Err(CockpitError::msg(
+			"No user story: list each behaviour as \"As a <actor>, I want <feature>, so that <benefit>\".",
+		));
+	}
+	if stories.len() > 20 {
+		return Err(CockpitError::msg(format!(
+			"{} user stories: 20 at most. A mission this large should be split in two.",
+			stories.len()
+		)));
+	}
+	if let Some(story) = stories.iter().find(|story| story.chars().count() > 300) {
+		return Err(CockpitError::msg(format!(
+			"This story describes an implementation, not a behaviour: \"{}…\". One sentence, from \
+			 the user's side.",
+			story.chars().take(80).collect::<String>()
+		)));
+	}
+	if spec.seams.iter().filter(|seam| !seam.trim().is_empty()).count() > 6 {
+		return Err(CockpitError::msg(
+			"More than six test seams: prefer the highest seam that covers several stories — \
+			 the fewer, the better.",
+		));
+	}
+	Ok(())
+}
+
+/// Ce que le maître soumet à une étape.
+#[derive(Debug, Clone, Default)]
+pub struct Proposal {
+	pub text: String,
+	pub questions: Vec<String>,
+	pub recommendations: Vec<String>,
+	pub terms: Vec<Term>,
+	pub spec: Option<Spec>,
+}
+
+/// Ajoute des termes au glossaire : un terme déjà connu est redéfini plutôt que
+/// doublé — la comparaison ignore la casse. Pur.
+pub fn merge_terms(glossary: &mut Vec<Term>, terms: &[Term]) {
+	for term in terms {
+		let name = term.term.trim();
+		if name.is_empty() || term.definition.trim().is_empty() {
+			continue;
+		}
+		let clean = Term {
+			term: name.to_string(),
+			definition: term.definition.trim().to_string(),
+			avoid: term
+				.avoid
+				.iter()
+				.map(|word| word.trim().to_string())
+				.filter(|word| !word.is_empty())
+				.collect(),
+		};
+		match glossary
+			.iter_mut()
+			.find(|known| known.term.to_lowercase() == name.to_lowercase())
+		{
+			Some(known) => *known = clean,
+			None => glossary.push(clean),
+		}
+	}
 }
 
 /// Enregistre ce que le maître propose à une étape, et le soumet à l'humain.
@@ -1300,13 +1538,47 @@ pub fn check_draft(step: Step, text: &str, questions: &[String]) -> Result<()> {
 /// Seulement quand c'est son tour : une compréhension déposée pendant que
 /// l'humain relit la précédente remplacerait sous ses yeux ce qu'il est en
 /// train de juger.
-pub fn submit_draft(id: &str, step: Step, text: &str, questions: Vec<String>) -> Result<Mission> {
-	let questions: Vec<String> = questions
-		.into_iter()
-		.map(|question| question.trim().to_string())
-		.filter(|question| !question.is_empty())
-		.collect();
-	check_draft(step, text, &questions)?;
+pub fn submit_draft(id: &str, step: Step, proposal: Proposal) -> Result<Mission> {
+	// Questions et recommandations vont par paires : on les trie ensemble, pour
+	// qu'une question vide écartée n'emporte pas la recommandation de sa voisine.
+	let (questions, recommendations): (Vec<String>, Vec<String>) = proposal
+		.questions
+		.iter()
+		.enumerate()
+		.map(|(rank, question)| {
+			(
+				question.trim().to_string(),
+				proposal
+					.recommendations
+					.get(rank)
+					.map(|answer| answer.trim().to_string())
+					.unwrap_or_default(),
+			)
+		})
+		.filter(|(question, _)| !question.is_empty())
+		.unzip();
+	// La spec se rend en texte : c'est ce texte que reliront l'historique et
+	// les maîtres relancés. Ses propres plafonds remplacent celui des lignes.
+	let text = match &proposal.spec {
+		Some(spec) => {
+			check_spec(spec)?;
+			spec.render()
+		}
+		None => proposal.text.clone(),
+	};
+	if proposal.spec.is_none() {
+		check_draft(step, &text, &questions)?;
+	} else {
+		check_draft(Step::Split, &text, &questions)?;
+	}
+	let mut terms = Vec::new();
+	merge_terms(&mut terms, &proposal.terms);
+	if terms.len() > 12 {
+		return Err(CockpitError::msg(
+			"More than twelve terms: keep the ones specific to this domain, the ones a newcomer \
+			 would get wrong.",
+		));
+	}
 
 	let current = get(id)?;
 	if !current.guided {
@@ -1328,6 +1600,9 @@ pub fn submit_draft(id: &str, step: Step, text: &str, questions: Vec<String>) ->
 		let draft = Draft {
 			text,
 			questions,
+			recommendations,
+			terms,
+			spec: proposal.spec.clone(),
 			submitted_at: now(),
 			review: None,
 		};
@@ -1378,6 +1653,7 @@ pub fn review(id: &str, step: Step, approved: bool, feedback: &str, answers: Vec
 			Step::Approach => &mut mission.approach,
 			Step::Split => &mut mission.split,
 		};
+		let mut approved_terms = Vec::new();
 		if let Some(last) = drafts.last_mut() {
 			if last.review.is_none() {
 				last.review = Some(Review {
@@ -1386,8 +1662,14 @@ pub fn review(id: &str, step: Step, approved: bool, feedback: &str, answers: Vec
 					answers,
 					at: now(),
 				});
+				// Valider la proposition, c'est valider ses termes : ils
+				// deviennent le vocabulaire de toute la mission.
+				if approved {
+					approved_terms = last.terms.clone();
+				}
 			}
 		}
+		merge_terms(&mut mission.glossary, &approved_terms);
 		mission.state = next;
 		if next == MissionState::Running && mission.started_at.is_none() {
 			mission.started_at = Some(now());
@@ -1522,6 +1804,89 @@ pub fn finish(id: &str, pr_url: &str) -> Result<Mission> {
 pub fn set_summary(id: &str, summary: &str) -> Result<Mission> {
 	let summary = summary.trim().to_string();
 	update(id, |mission| mission.summary = summary.clone())
+}
+
+/// Les sortes de propositions qu'une retro peut faire.
+pub const RETRO_KINDS: [&str; 3] = ["check", "standard", "navigation"];
+
+/// Enregistre la retro du maître. Pure dans sa validation : une proposition
+/// `check` sans commande ne pourrait pas devenir une porte, c'est donc un
+/// `standard` qui s'ignore — on le refuse plutôt que de le reclasser en silence.
+pub fn validate_retro(items: &[RetroItem]) -> Result<Vec<RetroItem>> {
+	let mut kept = Vec::new();
+	for item in items {
+		let kind = item.kind.trim().to_lowercase();
+		if !RETRO_KINDS.contains(&kind.as_str()) {
+			return Err(CockpitError::msg(format!(
+				"Unknown retro kind \"{}\": use check, standard or navigation.",
+				item.kind
+			)));
+		}
+		if item.text.trim().is_empty() {
+			continue;
+		}
+		if kind == "check" && item.command.trim().is_empty() {
+			return Err(CockpitError::msg(
+				"A `check` proposal carries the command to run: without it, it cannot become a gate.",
+			));
+		}
+		kept.push(RetroItem {
+			kind,
+			text: item.text.trim().to_string(),
+			command: item.command.trim().to_string(),
+			adopted: false,
+		});
+	}
+	if kept.len() > 8 {
+		return Err(CockpitError::msg(
+			"More than eight proposals: keep the most severe first, the rest will show again.",
+		));
+	}
+	Ok(kept)
+}
+
+pub fn set_retro(id: &str, items: &[RetroItem]) -> Result<Mission> {
+	let items = validate_retro(items)?;
+	update(id, |mission| mission.retro = items)
+}
+
+/// Marque une proposition comme reprise dans les réglages.
+pub fn mark_retro_adopted(id: &str, index: usize) -> Result<Mission> {
+	update(id, |mission| {
+		if let Some(item) = mission.retro.get_mut(index) {
+			item.adopted = true;
+		}
+	})
+}
+
+/// Note le commit sur lequel la commande de preuve a bien échoué.
+pub fn set_task_red(id: &str, task_id: &str, commit: &str) -> Result<Mission> {
+	let commit = commit.to_string();
+	update(id, |mission| {
+		if let Some(task) = mission.tasks.iter_mut().find(|task| task.id == task_id) {
+			task.red_commit = commit.clone();
+		}
+	})
+}
+
+/// Les sœurs dont cette tâche dépend, telles que le plan les nomme.
+pub fn dependencies<'a>(mission: &'a Mission, task: &Task) -> Vec<&'a Task> {
+	task.after
+		.iter()
+		.filter_map(|id| {
+			mission
+				.tasks
+				.iter()
+				.find(|other| &other.id == id && other.id != task.id)
+		})
+		.collect()
+}
+
+/// Tous ses prérequis ont-ils livré ?
+pub fn dependencies_ready(mission: &Mission, task: &Task) -> bool {
+	dependencies(mission, task)
+		.iter()
+		.all(|sister| matches!(sister.state, TaskState::Delivered | TaskState::Integrated))
 }
 
 /// Range les worktrees des tâches intégrées.
@@ -1958,6 +2323,7 @@ mod tests {
 			gate: Gate::None,
 			gate_output: String::new(),
 			gate_commit: String::new(),
+			..Default::default()
 		}
 	}
 
@@ -1987,6 +2353,7 @@ mod tests {
 			tasks,
 			created_at: now(),
 			updated_at: now(),
+			..Default::default()
 		}
 	}
 
@@ -2452,6 +2819,22 @@ pub fn set_task_engine_session(id: &str, task_id: &str, session: &str) -> Result
 /// restait « en cours » pour toujours, avec une tâche à faire que rien ne
 /// faisait.
 pub fn blocking_reason(mission: &Mission, task: &Task) -> Option<String> {
+	// Les prérequis déclarés : une sœur inconnue ne livrera jamais, une sœur à
+	// bout de reprises non plus. Même piège que la base, plusieurs fois.
+	for id in &task.after {
+		match mission.tasks.iter().find(|other| &other.id == id) {
+			None => {
+				return Some(crate::i18n::tf("mission.blocked.unknownDependency", &[("task", &id)]));
+			}
+			Some(sister) if sister.state == TaskState::Failed && sister.attempts >= MAX_ATTEMPTS => {
+				return Some(crate::i18n::tf(
+					"mission.blocked.dependencyExhausted",
+					&[("task", &sister.title)],
+				));
+			}
+			Some(_) => {}
+		}
+	}
 	let base = task.base.trim();
 	if base.is_empty() || base == mission.branch.trim() {
 		return None;
@@ -2510,6 +2893,7 @@ pub(crate) mod blocking_tests {
 			tasks,
 			created_at: String::new(),
 			updated_at: String::new(),
+			..Default::default()
 		}
 	}
 
@@ -2538,6 +2922,7 @@ pub(crate) mod blocking_tests {
 			gate: Gate::None,
 			gate_output: String::new(),
 			gate_commit: String::new(),
+			..Default::default()
 		}
 	}
 
@@ -3101,6 +3486,7 @@ mod parcours_guide {
 			tasks: Vec::new(),
 			created_at: now(),
 			updated_at: now(),
+			..Default::default()
 		}
 	}
 
@@ -3195,5 +3581,168 @@ mod parcours_guide {
 		assert!(Integrating.executes());
 		assert!(!guided(Approaching).can_launch());
 		assert!(guided(Running).can_launch());
+	}
+}
+
+/// La spec, le glossaire, la retro et les dépendances : ce que le parcours
+/// produit doit tenir avant d'être montré, et se lire de la même façon partout.
+#[cfg(test)]
+mod produit_tests {
+	use super::blocking_tests::{mission_test, tache};
+	use super::*;
+
+	fn spec() -> Spec {
+		Spec {
+			problem: "Les comptables retapent les factures.".into(),
+			solution: "Le client exporte ses factures du mois en CSV.".into(),
+			stories: vec!["En tant que client, je veux exporter mes factures, afin de ne plus les retaper.".into()],
+			seams: vec!["L'export : un client et un mois donnent un CSV.".into()],
+			out_of_scope: vec!["L'export côté admin.".into()],
+		}
+	}
+
+	#[test]
+	fn une_spec_complete_passe() {
+		assert!(check_spec(&spec()).is_ok());
+	}
+
+	/// Sans problème, sans solution ou sans histoire, il n'y a rien à valider.
+	#[test]
+	fn une_spec_sans_histoire_ni_probleme_est_refusee() {
+		assert!(check_spec(&Spec {
+			problem: String::new(),
+			..spec()
+		})
+		.is_err());
+		assert!(check_spec(&Spec {
+			stories: vec!["  ".into()],
+			..spec()
+		})
+		.is_err());
+	}
+
+	/// Une histoire de quatre cents signes décrit une implémentation.
+	#[test]
+	fn une_histoire_fleuve_est_refusee() {
+		let longue = format!("En tant que client, je veux {}", "x".repeat(320));
+		let erreur = check_spec(&Spec {
+			stories: vec![longue],
+			..spec()
+		})
+		.unwrap_err()
+		.to_string();
+		assert!(erreur.contains("implementation"), "{erreur}");
+	}
+
+	/// Trop de points de test : on en veut peu, et hauts.
+	#[test]
+	fn trop_de_coutures_est_refuse() {
+		let seams = (0..7).map(|n| format!("couture {n}")).collect();
+		assert!(check_spec(&Spec { seams, ..spec() }).is_err());
+	}
+
+	/// Le rendu est ce que liront les maîtres relancés et l'historique.
+	#[test]
+	fn le_rendu_de_la_spec_garde_ses_sections() {
+		let texte = spec().render();
+		assert!(texte.starts_with("Problem: Les comptables"));
+		assert!(texte.contains("User stories:\n1. En tant que client"));
+		assert!(texte.contains("Test seams:\n1. L'export"));
+		assert!(texte.contains("Out of scope:\n1. L'export côté admin."));
+	}
+
+	/// Un terme redéfini remplace l'ancien au lieu de se doubler ; un terme
+	/// sans définition n'entre pas.
+	#[test]
+	fn les_termes_se_fusionnent_sans_doublon() {
+		let mut glossaire = vec![Term {
+			term: "Facture".into(),
+			definition: "Ancienne.".into(),
+			avoid: vec![],
+		}];
+		merge_terms(
+			&mut glossaire,
+			&[
+				Term {
+					term: "facture".into(),
+					definition: " Nouvelle. ".into(),
+					avoid: vec![" note ".into(), "".into()],
+				},
+				Term {
+					term: "Client".into(),
+					definition: "Qui commande.".into(),
+					avoid: vec![],
+				},
+				Term {
+					term: "Vide".into(),
+					definition: "  ".into(),
+					avoid: vec![],
+				},
+			],
+		);
+		assert_eq!(glossaire.len(), 2);
+		assert_eq!(glossaire[0].definition, "Nouvelle.");
+		assert_eq!(glossaire[0].avoid, vec!["note"]);
+		assert_eq!(glossaire[1].term, "Client");
+	}
+
+	/// Une porte proposée sans commande ne pourrait pas devenir une porte.
+	#[test]
+	fn la_retro_refuse_une_porte_sans_commande() {
+		let porte = RetroItem {
+			kind: "check".into(),
+			text: "Un lint aurait vu l'import.".into(),
+			..Default::default()
+		};
+		assert!(validate_retro(std::slice::from_ref(&porte)).is_err());
+		let porte = RetroItem {
+			command: "pnpm lint".into(),
+			..porte
+		};
+		let gardees = validate_retro(&[porte]).unwrap();
+		assert_eq!(gardees[0].command, "pnpm lint");
+		assert!(!gardees[0].adopted);
+	}
+
+	#[test]
+	fn la_retro_refuse_une_sorte_inconnue() {
+		let item = RetroItem {
+			kind: "vibe".into(),
+			text: "x".into(),
+			..Default::default()
+		};
+		assert!(validate_retro(&[item]).is_err());
+	}
+
+	/// Une tâche part quand tous ses prérequis ont livré, pas avant.
+	#[test]
+	fn une_tache_attend_tous_ses_prerequis() {
+		let mut schema = tache("schema", "b-schema", "", TaskState::Delivered, 0);
+		let api = tache("api", "b-api", "", TaskState::Running, 0);
+		let mut ecran = tache("ecran", "b-ecran", "", TaskState::Planned, 0);
+		ecran.after = vec!["schema".into(), "api".into()];
+		let mission = mission_test(vec![schema.clone(), api, ecran.clone()]);
+		assert!(!dependencies_ready(&mission, &ecran));
+		assert_eq!(blocking_reason(&mission, &ecran), None);
+
+		schema.state = TaskState::Integrated;
+		let api = tache("api", "b-api", "", TaskState::Delivered, 0);
+		let mission = mission_test(vec![schema, api, ecran.clone()]);
+		assert!(dependencies_ready(&mission, &ecran));
+	}
+
+	/// Un prérequis à bout de reprises ne livrera jamais : la tâche le dit au
+	/// lieu d'attendre pour toujours.
+	#[test]
+	fn un_prerequis_epuise_bloque_en_le_disant() {
+		let schema = tache("schema", "b-schema", "", TaskState::Failed, MAX_ATTEMPTS);
+		let mut ecran = tache("ecran", "b-ecran", "", TaskState::Planned, 0);
+		ecran.after = vec!["schema".into()];
+		let mission = mission_test(vec![schema, ecran.clone()]);
+		assert!(blocking_reason(&mission, &ecran).is_some());
+
+		ecran.after = vec!["fantome".into()];
+		let mission = mission_test(vec![ecran.clone()]);
+		assert!(blocking_reason(&mission, &ecran).is_some());
 	}
 }

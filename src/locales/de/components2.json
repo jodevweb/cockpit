@@ -219,7 +219,7 @@
 	"missionJourney": {
 		"journey": {
 			"understanding": "Verständnis",
-			"approach": "Ansatz",
+			"approach": "Spec",
 			"split": "Aufteilung",
 			"execution": "Ausführung",
 			"delivery": "Auslieferung"
@@ -227,19 +227,19 @@
 		"copy": {
 			"understanding": {
 				"working": "Der Hauptagent liest das Ticket",
-				"workingHint": "Lies es gleichzeitig links. Gleich sagt er dir, was er verstanden hat — höchstens zehn Zeilen, seine Fragen gesondert.",
+				"workingHint": "Lies es gleichzeitig links. Gleich sagt er dir, was er verstanden hat — höchstens zehn Zeilen — und legt dir die Entscheidungen vor, die er nicht allein treffen kann, jeweils mit der Antwort, die er empfiehlt.",
 				"proposal": "Was der Hauptagent verstanden hat",
-				"approve": "Freigeben — weiter zum Ansatz"
+				"approve": "Freigeben — weiter zur Spec"
 			},
 			"approach": {
-				"working": "Der Hauptagent bereitet seinen Ansatz vor",
-				"workingHint": "Wie er vorgehen will: die Schritte, die Stellen im Code, die Reihenfolge, die Risiken. Noch keine Verteilung auf Ausführer.",
-				"proposal": "Der vorgeschlagene Ansatz",
+				"working": "Der Hauptagent schreibt die Spec",
+				"workingHint": "Was wir bauen, für wen und woran wir merken, dass es funktioniert: das Problem, die User Stories, die Teststellen, was außerhalb des Bereichs liegt. Kein Code und keine Dateien — das ist Sache der Aufteilung.",
+				"proposal": "Die vorgeschlagene Spec",
 				"approve": "Freigeben — weiter zur Aufteilung"
 			},
 			"split": {
 				"working": "Der Hauptagent teilt die Arbeit auf",
-				"workingHint": "Wer was wo und in welcher Reihenfolge tut — treu dem freigegebenen Ansatz. Nichts startet ohne deine Zustimmung.",
+				"workingHint": "Vertikale Schnitte, treu der freigegebenen Spec: jede Aufgabe mit ihren Akzeptanzkriterien, dem Befehl, der sie beweist, und den Aufgaben, auf die sie wartet. Nichts startet ohne deine Zustimmung.",
 				"proposal": "Die vorgeschlagene Aufteilung",
 				"approve": "Freigeben — Ausführer starten"
 			}
@@ -297,7 +297,10 @@
 			"wholeRepoNoScope": "das ganze Repository — kein Bereich deklariert",
 			"after": "startet nach „{{title}}“",
 			"hideBrief": "Briefing ausblenden",
-			"readBrief": "Sein vollständiges Briefing lesen"
+			"readBrief": "Sein vollständiges Briefing lesen",
+			"check": "bewiesen durch",
+			"checkTitle": "Cockpit führt diesen Befehl auf dem test(red)-Commit des Ausführers aus, wo er fehlschlagen muss, dann auf seinem Branch, wo er bestehen muss.",
+			"noCheck": "kein Beweisbefehl: nur das Review wird darüber urteilen"
 		},
 		"decision": {
 			"splitApproved": "Aufteilung freigegeben — die Ausführer legen los.",
@@ -309,7 +312,7 @@
 			"feedbackLabel": "Eine Präzisierung, eine Korrektur?",
 			"placeholder": {
 				"understanding": "Z. B.: Gemeint ist nicht die Admin-Ansicht, sondern der Kundenbereich.",
-				"approach": "Z. B.: Den bestehenden Export-Dienst wiederverwenden, statt einen neuen anzulegen.",
+				"approach": "Z. B.: Ein Kunde ohne Rechnung in diesem Monat darf keine leere Datei bekommen.",
 				"split": "Z. B.: Die beiden Frontend-Aufgaben zusammenlegen, sie berühren dieselben Dateien."
 			},
 			"unanswered_one": "{{count}} Frage unbeantwortet: Wenn du freigibst, entscheidet der Hauptagent selbst.",
@@ -317,7 +320,11 @@
 			"withFeedback": "Mit der Freigabe geht auch deine Präzisierung mit.",
 			"nothingWithoutYou": "Ohne deine Freigabe geht nichts raus.",
 			"correctTitle": "Schreib, was nicht stimmt: Ohne Grund würde der Hauptagent denselben Vorschlag erneut machen.",
-			"requestVersion": "Neue Version anfordern"
+			"requestVersion": "Neue Version anfordern",
+			"acceptAll": "Alle Empfehlungen annehmen",
+			"recommended": "Empfohlen:",
+			"accept": "Annehmen",
+			"sendAnswers": "Meine Antworten senden"
 		},
 		"verdict": {
 			"approved": "Freigegeben",
@@ -335,6 +342,20 @@
 			"assignee": "Zugewiesen an {{name}}",
 			"noDescription": "Keine Beschreibung.",
 			"comments": "Kommentare · {{count}}"
+		},
+		"spec": {
+			"problem": "Problem",
+			"solution": "Lösung",
+			"storiesTitle": "User Stories",
+			"stories_one": "{{count}} Story",
+			"stories_other": "{{count}} Stories",
+			"seams": "Wo getestet wird",
+			"outOfScope": "Außerhalb des Bereichs"
+		},
+		"terms": {
+			"title": "Fachsprache",
+			"hint": "Mit diesem Schritt freigegeben, landen diese Begriffe in GLOSSARY.md und in den Anweisungen jedes Agenten.",
+			"avoid": "Vermeiden: {{words}}"
 		}
 	},
 	"workspaceTiles": {

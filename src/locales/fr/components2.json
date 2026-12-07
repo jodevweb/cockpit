@@ -219,7 +219,7 @@
 	"missionJourney": {
 		"journey": {
 			"understanding": "Compréhension",
-			"approach": "Approche",
+			"approach": "Spec",
 			"split": "Découpage",
 			"execution": "Exécution",
 			"delivery": "Livraison"
@@ -227,19 +227,19 @@
 		"copy": {
 			"understanding": {
 				"working": "Le maître lit le ticket",
-				"workingHint": "Lis-le à gauche en même temps que lui. Dans un instant, il te dira ce qu'il en a compris — dix lignes au plus, et ses questions à part.",
+				"workingHint": "Lis-le à gauche en même temps. Dans un instant, il te dira ce qu'il en a compris — dix lignes au plus — et te posera les décisions qu'il ne peut pas prendre seul, chacune avec la réponse qu'il recommande.",
 				"proposal": "Ce que le maître a compris",
-				"approve": "Valider — passer à l'approche"
+				"approve": "Valider — passer à la spec"
 			},
 			"approach": {
-				"working": "Le maître prépare son approche",
-				"workingHint": "Comment il compte s'y prendre : les étapes, les endroits du code, l'ordre, les risques. Pas encore de répartition entre exécutants.",
-				"proposal": "L'approche proposée",
+				"working": "Le maître écrit la spec",
+				"workingHint": "Ce qu'on construit, pour qui, et comment on saura que ça marche : le problème, les user stories, les points de test, ce qui est hors périmètre. Ni code ni fichiers — c'est le travail du découpage.",
+				"proposal": "La spec proposée",
 				"approve": "Valider — passer au découpage"
 			},
 			"split": {
 				"working": "Le maître découpe le travail",
-				"workingHint": "Qui fait quoi, où, et dans quel ordre — fidèle à l'approche que tu as validée. Rien ne partira avant ton accord.",
+				"workingHint": "Des tranches verticales fidèles à la spec que tu as validée : chaque tâche avec ses critères d'acceptation, la commande qui les prouve, et les tâches qu'elle attend. Rien ne part sans ton accord.",
 				"proposal": "Le découpage proposé",
 				"approve": "Valider — lancer les exécutants"
 			}
@@ -297,7 +297,10 @@
 			"wholeRepoNoScope": "tout le dépôt — aucun périmètre déclaré",
 			"after": "part après « {{title}} »",
 			"hideBrief": "Masquer la consigne",
-			"readBrief": "Lire sa consigne complète"
+			"readBrief": "Lire sa consigne complète",
+			"check": "prouvé par",
+			"checkTitle": "Cockpit joue cette commande sur le commit test(red) de l'exécutant, où elle doit échouer, puis sur sa branche, où elle doit passer.",
+			"noCheck": "pas de commande de preuve : seule la relecture en jugera"
 		},
 		"decision": {
 			"splitApproved": "Découpage validé — les exécutants partent.",
@@ -309,7 +312,7 @@
 			"feedbackLabel": "Une précision, une correction ?",
 			"placeholder": {
 				"understanding": "Ex. : ce n'est pas l'écran admin qui est visé, c'est l'espace client.",
-				"approach": "Ex. : réutilise le service d'export existant plutôt qu'en créer un.",
+				"approach": "Ex. : un client sans facture ce mois-là ne doit pas recevoir un fichier vide.",
 				"split": "Ex. : fusionne les deux tâches front, elles touchent les mêmes fichiers."
 			},
 			"unanswered_one": "{{count}} question sans réponse : en validant, le maître tranchera seul.",
@@ -317,7 +320,11 @@
 			"withFeedback": "Valider transmet aussi ta précision.",
 			"nothingWithoutYou": "Rien ne part sans ton accord.",
 			"correctTitle": "Écris ce qui ne va pas : sans motif, le maître referait la même proposition.",
-			"requestVersion": "Demander une nouvelle version"
+			"requestVersion": "Demander une nouvelle version",
+			"acceptAll": "Accepter toutes les recommandations",
+			"recommended": "Recommandé :",
+			"accept": "Accepter",
+			"sendAnswers": "Envoyer mes réponses"
 		},
 		"verdict": {
 			"approved": "Validée",
@@ -335,6 +342,20 @@
 			"assignee": "Assigné à {{name}}",
 			"noDescription": "Pas de description.",
 			"comments": "Commentaires · {{count}}"
+		},
+		"spec": {
+			"problem": "Problème",
+			"solution": "Solution",
+			"storiesTitle": "User stories",
+			"stories_one": "{{count}} story",
+			"stories_other": "{{count}} stories",
+			"seams": "Où ce sera testé",
+			"outOfScope": "Hors périmètre"
+		},
+		"terms": {
+			"title": "Vocabulaire du domaine",
+			"hint": "Validés avec cette étape, ces termes rejoignent GLOSSARY.md et la consigne de chaque agent.",
+			"avoid": "À éviter : {{words}}"
 		}
 	},
 	"workspaceTiles": {

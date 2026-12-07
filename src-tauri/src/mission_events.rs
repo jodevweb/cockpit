@@ -322,6 +322,7 @@ mod tests {
 			questions: vec!["laquelle ?".into()],
 			submitted_at: "2026-11-12T10:05:00Z".into(),
 			review: None,
+			..Default::default()
 		}
 	}
 

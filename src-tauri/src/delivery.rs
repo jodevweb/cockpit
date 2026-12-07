@@ -432,7 +432,14 @@ pub async fn compose(mission_id: &str) -> Result<Dossier> {
 		.filter(|role| role.verifies)
 		.map(|role| role.id)
 		.collect();
-	let gate_commands = crate::gates::commands_for(&mission.cwd);
+	// Les portes du dépôt, et les preuves propres aux tâches (`Task::check`).
+	let mut gate_commands = crate::gates::commands_for(&mission.cwd);
+	for task in &mission.tasks {
+		let check = task.check.trim();
+		if !check.is_empty() && !gate_commands.iter().any(|c| c == check) {
+			gate_commands.push(check.to_string());
+		}
+	}
 	let since = millis(&mission.created_at);
 
 	let mut gates = Vec::new();

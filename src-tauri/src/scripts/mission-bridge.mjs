@@ -34,45 +34,78 @@ async function call(tool, input) {
   return { ok: false, error: "Cockpit did not answer." };
 }
 
+const QUESTIONS = {
+  type: "array",
+  description:
+    "This round's open decisions, 5 at most: only those whose prerequisites are settled. Each with the answer you recommend, worded so that \"yes\" accepts it. Empty when no decision is left open.",
+  items: {
+    type: "object",
+    properties: {
+      question: { type: "string" },
+      recommendation: { type: "string", description: "The answer you recommend, and why in a few words." },
+    },
+    required: ["question", "recommendation"],
+  },
+};
+
 const TOOLS = [
   {
     name: "understand",
     description:
-      "Guided mission, first step: submit what you understood of the ticket. 10 lines at most, written for a developer discovering the ticket — what is asked, why, what is out of scope. No plan, no breakdown. Whatever you could not settle goes in `questions`. The user approves or corrects: wait for their answer.",
+      "Guided mission, first step: submit what you understood of the ticket, and this round's questions. 10 lines at most, for someone discovering the ticket — what is asked, why, what is out of scope. No plan. Facts you look up yourself; decisions go in `questions`, each with your recommendation. Propose the domain terms to fix in `terms`. The user answers or approves: wait for their message, then submit the next round until no decision is left open.",
     inputSchema: {
       type: "object",
       properties: {
         summary: { type: "string", description: "The summary, one idea per line, 10 lines at most." },
-        questions: {
+        questions: QUESTIONS,
+        terms: {
           type: "array",
-          items: { type: "string" },
-          description: "The ambiguities that really change the work, 5 at most. Empty if everything is clear.",
+          description:
+            "Domain terms to fix, specific to this project (never general programming concepts). Approved with the understanding, they go into GLOSSARY.md and every worker's instructions.",
+          items: {
+            type: "object",
+            properties: {
+              term: { type: "string", description: "The canonical word." },
+              definition: { type: "string", description: "What it IS, in one or two sentences." },
+              avoid: { type: "array", items: { type: "string" }, description: "Words not to use for it." },
+            },
+            required: ["term", "definition"],
+          },
         },
       },
       required: ["summary"],
     },
   },
   {
-    name: "approach",
+    name: "spec",
     description:
-      "Guided mission, second step, once your understanding is approved: submit how you intend to go about it. Steps a human can read (what, where in the code, in which order, which risks), 15 lines at most — without splitting between workers yet. The user approves or corrects: wait for their answer before `plan`.",
+      "Guided mission, second step, once your understanding is approved: submit the product spec — what we build and how we will know it works, from the user's side. No file paths, no code. The user approves or corrects: wait for their answer before `plan`.",
     inputSchema: {
       type: "object",
       properties: {
-        summary: { type: "string", description: "The approach, 15 lines at most." },
-        questions: {
+        problem: { type: "string", description: "The problem, from the point of view of who lives it." },
+        solution: { type: "string", description: "The solution, from the same point of view." },
+        stories: {
           type: "array",
           items: { type: "string" },
-          description: "The choices you would rather have approved, 5 at most.",
+          description: "\"As a <actor>, I want <feature>, so that <benefit>\" — one per behaviour, extensive, 20 at most.",
         },
+        seams: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            "Where the behaviours will be tested: public boundaries, existing ones first, the highest possible, as few as possible (6 at most). Say what each one catches.",
+        },
+        outOfScope: { type: "array", items: { type: "string" }, description: "What this mission will not do." },
+        questions: QUESTIONS,
       },
-      required: ["summary"],
+      required: ["problem", "solution", "stories"],
     },
   },
   {
     name: "plan",
     description:
-      "Submit the mission breakdown. The tasks then wait for the user's approval: nothing starts before that.",
+      "Submit the mission breakdown: tracer-bullet tasks, each with its acceptance criteria, its dependencies and, when a seam reaches it, the command that proves it. The tasks then wait for the user's approval: nothing starts before that.",
     inputSchema: {
       type: "object",
       properties: {
@@ -83,15 +116,35 @@ const TOOLS = [
           items: {
             type: "object",
             properties: {
+              id: { type: "string", description: "A short id of your choice (letters, digits, -), used by `after`." },
               role: { type: "string", description: "Catalog role: backend, frontend, qa, review." },
               title: { type: "string" },
-              brief: { type: "string", description: "Complete instructions, contracts included." },
+              brief: {
+                type: "string",
+                description: "Complete instructions as behaviour and contracts (types, shapes), what is out of scope. No file paths.",
+              },
+              acceptance: {
+                type: "array",
+                items: { type: "string" },
+                description:
+                  "What must be true when the task is done, each checkable on its own. Required for every task that implements.",
+              },
+              check: {
+                type: "string",
+                description:
+                  "Command run from the repository root that proves the criteria: it must fail on the worker's `test(red):` commit and pass on the delivered branch. Empty when no automated seam reaches the behaviour.",
+              },
+              after: {
+                type: "array",
+                items: { type: "string" },
+                description: "Ids of the tasks that must deliver first. Their branches are merged into this task's worktree.",
+              },
               scope: {
                 type: "array",
                 items: { type: "string" },
                 description: "Paths this task may write to. File edits elsewhere are refused, and a branch that changes anything else is not merged.",
               },
-              base: { type: "string", description: "Starting branch; empty = integration branch." },
+              base: { type: "string", description: "Starting branch; empty = integration branch. Prefer `after`." },
               branch: { type: "string" },
             },
             required: ["role", "title"],
@@ -99,6 +152,29 @@ const TOOLS = [
         },
       },
       required: ["summary", "tasks"],
+    },
+  },
+  {
+    name: "retro",
+    description:
+      "Before the pull request: propose how to improve the agents' environment so the next mission avoids what this one went through — reworks, gate failures, review findings, time lost finding things. Most severe first. A mistake a machine can detect becomes a `check` (with its command), a judgement call becomes a `standard` for the review, a hard-to-find place becomes a `navigation` pointer. The user decides what to adopt.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        items: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              kind: { type: "string", enum: ["check", "standard", "navigation"] },
+              text: { type: "string", description: "What happened, and what this would prevent." },
+              command: { type: "string", description: "For a `check`: the command to add to the repository gates." },
+            },
+            required: ["kind", "text"],
+          },
+        },
+      },
+      required: ["items"],
     },
   },
   {

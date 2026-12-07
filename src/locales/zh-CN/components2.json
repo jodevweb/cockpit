@@ -199,7 +199,7 @@
 	"missionJourney": {
 		"journey": {
 			"understanding": "理解",
-			"approach": "方案",
+			"approach": "规格说明",
 			"split": "拆分",
 			"execution": "执行",
 			"delivery": "交付"
@@ -207,19 +207,19 @@
 		"copy": {
 			"understanding": {
 				"working": "主智能体正在阅读工单",
-				"workingHint": "你也可以同时在左侧阅读。稍后，它会告诉你它的理解 — 最多十行，问题单独列出。",
+				"workingHint": "你也可以同时在左侧阅读。稍后，它会告诉你它的理解 — 最多十行 — 并把它无法独自做出的决定交给你，每个决定都附上它推荐的答案。",
 				"proposal": "主智能体的理解",
-				"approve": "批准 — 进入方案阶段"
+				"approve": "批准 — 进入规格说明阶段"
 			},
 			"approach": {
-				"working": "主智能体正在准备方案",
-				"workingHint": "它打算如何着手：步骤、代码中的位置、顺序、风险。此时尚未在执行者之间分工。",
-				"proposal": "提出的方案",
+				"working": "主智能体正在编写规格说明",
+				"workingHint": "我们要构建什么、为谁构建、如何知道它可行：问题、用户故事、测试切入点、范围之外的内容。不涉及代码和文件 — 那是拆分的工作。",
+				"proposal": "提出的规格说明",
 				"approve": "批准 — 进入拆分阶段"
 			},
 			"split": {
 				"working": "主智能体正在拆分工作",
-				"workingHint": "谁做什么、在哪里做、按什么顺序 — 忠实于你批准的方案。在你同意之前不会开始任何工作。",
+				"workingHint": "忠实于你批准的规格说明的垂直切片：每个子任务都带有验收标准、证明它们的命令，以及它要等待的子任务。在你同意之前不会开始任何工作。",
 				"proposal": "提出的拆分",
 				"approve": "批准 — 启动执行者"
 			}
@@ -274,7 +274,10 @@
 			"wholeRepoNoScope": "整个仓库 — 未声明范围",
 			"after": "在“{{title}}”之后开始",
 			"hideBrief": "隐藏背景资料",
-			"readBrief": "阅读其完整背景资料"
+			"readBrief": "阅读其完整背景资料",
+			"check": "证明命令",
+			"checkTitle": "Cockpit 会先在执行者的 test(red) 提交上运行此命令，它必须失败；再在其分支上运行，它必须通过。",
+			"noCheck": "没有证明命令：只能由审查来判断"
 		},
 		"decision": {
 			"splitApproved": "拆分已批准 — 执行者已出发。",
@@ -285,14 +288,18 @@
 			"feedbackLabel": "补充说明或修正？",
 			"placeholder": {
 				"understanding": "例如：针对的不是管理界面，而是客户区。",
-				"approach": "例如：复用现有的导出服务，而不是新建一个。",
+				"approach": "例如：当月没有发票的客户不应收到空文件。",
 				"split": "例如：合并两个前端子任务，它们涉及相同的文件。"
 			},
 			"unanswered_other": "{{count}} 个问题未回答：如果你批准，主智能体将自行决定。",
 			"withFeedback": "批准时也会一并传达你的补充说明。",
 			"nothingWithoutYou": "未经你批准，不会发出任何内容。",
 			"correctTitle": "请写明哪里不对：如果没有理由，主智能体会再次提出同样的提案。",
-			"requestVersion": "请求新版本"
+			"requestVersion": "请求新版本",
+			"acceptAll": "接受所有推荐",
+			"recommended": "推荐：",
+			"accept": "接受",
+			"sendAnswers": "发送我的回答"
 		},
 		"verdict": {
 			"approved": "已批准",
@@ -310,6 +317,19 @@
 			"assignee": "分配给 {{name}}",
 			"noDescription": "没有描述。",
 			"comments": "评论 · {{count}}"
+		},
+		"spec": {
+			"problem": "问题",
+			"solution": "解决方案",
+			"storiesTitle": "用户故事",
+			"stories_other": "{{count}} 个故事",
+			"seams": "在哪里测试",
+			"outOfScope": "范围之外"
+		},
+		"terms": {
+			"title": "领域术语",
+			"hint": "随此步骤一起批准后，这些术语会写入 GLOSSARY.md 和每个智能体的指令。",
+			"avoid": "避免：{{words}}"
 		}
 	},
 	"workspaceTiles": {

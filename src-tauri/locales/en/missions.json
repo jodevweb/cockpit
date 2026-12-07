@@ -4,12 +4,13 @@
 		"branchInMainRepo": "`{{branch}}` is checked out in the main repository (`{{path}}`). Cockpit never writes there: switch that repository to another branch, and the mission will resume in its own worktree.",
 		"folderOnOtherBranch": "`{{path}}` already exists but is on `{{current}}`, not on `{{branch}}`. Move this folder away or put it back on the right branch: Cockpit will not launch anything there until it carries the task's branch.",
 		"noBranch": "no branch",
-		"noIntegrationBranch": "The mission has no integration branch."
+		"noIntegrationBranch": "The mission has no integration branch.",
+		"dependencyConflict": "\"{{task}}\" (`{{branch}}`) does not merge cleanly into this task's worktree: {{error}}. The lead has to resolve it before the task can start."
 	},
 	"mission": {
 		"step": {
 			"understanding": "understanding",
-			"approach": "approach",
+			"approach": "spec",
 			"split": "breakdown"
 		},
 		"unknown": "Unknown mission: {{id}}",
@@ -53,14 +54,19 @@
 		"taskWithoutId": "Task without an identifier: no worker can be attached to it.",
 		"blocked": {
 			"unknownBase": "It starts from `{{base}}`, which is not the branch of any task in this plan. Replan it to start from the integration branch.",
-			"baseExhausted": "The task it starts from (`{{base}}`) has used up its reworks: it will not deliver."
+			"baseExhausted": "The task it starts from (`{{base}}`) has used up its reworks: it will not deliver.",
+			"unknownDependency": "It comes after `{{task}}`, which is not a task of this plan. Replan it.",
+			"dependencyExhausted": "\"{{task}}\", which it comes after, has used up its reworks: it will not deliver."
 		},
 		"gate": {
 			"running": "Repository checks running: {{commands}}",
 			"timedOut": "Stopped after {{minutes}} min without finishing.",
 			"launchFailed": "Could not start the check: {{error}}",
 			"noWorktree": "The checks could not run: the task's worktree no longer exists ({{path}}).",
-			"noRuntime": "Agent isolation is on but neither Docker nor OrbStack was found: the checks are not run on the host in their place."
+			"noRuntime": "Agent isolation is on but neither Docker nor OrbStack was found: the checks are not run on the host in their place.",
+			"noRedCommit": "No `{{prefix}}:` commit on the branch: the proof command could not be played before the work. Commit the failing test alone first, with a subject starting with `{{prefix}}:`.",
+			"redCheckout": "Could not switch the worktree to replay the red proof: {{error}}",
+			"redPassed": "`{{check}}` already passes on the `test(red)` commit {{commit}}, before the work: the test proves nothing. It must fail for the reason the task fixes."
 		},
 		"badCommit": "\"{{commit}}\" is not a commit identifier."
 	},

@@ -1575,6 +1575,17 @@ fn default_roles_in(lang: &str) -> Vec<RoleConfig> {
 			label("config.roles.review"),
 			"You review the mission's changes and report what is wrong, fragile, or \
 			 inconsistent between the contributions. You modify nothing.\n\n\
+			 Review on two axes, reported separately — a change can follow every rule and \
+			 build the wrong thing, or build exactly what was asked and break the \
+			 conventions:\n\
+			 - Spec: against the approved spec and each task's acceptance criteria — what \
+			 is missing or partial, what was built that nobody asked for, what looks done \
+			 but behaves wrongly.\n\
+			 - Standards: against the repository's documented conventions (CLAUDE.md, \
+			 AGENTS.md, CONTRIBUTING.md, CODING_STANDARDS.md…), which always win. On top, \
+			 as judgement calls only: mysterious names, duplicated code, feature envy, \
+			 data clumps, primitive obsession, repeated switches, shotgun surgery, \
+			 speculative generality, middle men. Skip what tooling already enforces.\n\n\
 			 End with a verdict on a single line (keep these markers in English exactly):\n\
 			 `VERDICT: blocking` — this must not be merged as it is.\n\
 			 `VERDICT: concerns` — mergeable, but something will need to be reworked.\n\
@@ -2283,6 +2294,40 @@ impl Config {
 		self.projects
 			.iter()
 			.find(|project| crate::platform::path_key(&inherit(&project.main_repo, &self.general.main_repo)) == repo)
+	}
+
+	/// Ajoute une porte au dépôt : dans son projet s'il en a un, sinon aux
+	/// réglages globaux. Rend faux si elle y était déjà.
+	///
+	/// Un projet qui n'avait pas encore ses propres portes hérite des globales :
+	/// en lui en donnant une, on recopie d'abord celles dont il héritait, sans
+	/// quoi l'ajout les ferait disparaître pour lui.
+	pub fn add_gate_command(&mut self, repo: &str, command: &str) -> bool {
+		let command = command.trim().to_string();
+		if command.is_empty() {
+			return false;
+		}
+		let inherited = self.workflow.gate_commands.clone();
+		let key = crate::platform::path_key(repo);
+		let main = self.general.main_repo.clone();
+		let gates = match self
+			.projects
+			.iter_mut()
+			.find(|project| crate::platform::path_key(&inherit(&project.main_repo, &main)) == key)
+		{
+			Some(project) => {
+				if project.workflow.gate_commands.is_empty() {
+					project.workflow.gate_commands = inherited;
+				}
+				&mut project.workflow.gate_commands
+			}
+			None => &mut self.workflow.gate_commands,
+		};
+		if gates.iter().any(|known| known.trim() == command) {
+			return false;
+		}
+		gates.push(command);
+		true
 	}
 
 	/// Projet actif, tel que déclaré.
@@ -3545,5 +3590,30 @@ mod permanence_tests {
 			"un projet cloisonné n'hérite pas des règles du voisin"
 		);
 		assert!(resolu.permanence.powers.is_empty(), "ni de ses pouvoirs");
+	}
+	/// Une porte ajoutée à un projet garde celles dont il héritait, et ne se
+	/// double pas.
+	#[test]
+	fn une_porte_de_retro_rejoint_son_projet() {
+		let mut config = Config::default();
+		config.workflow.gate_commands = vec!["pnpm test".into()];
+		config.projects.push(ProjectConfig {
+			id: "shop".into(),
+			main_repo: "D:/code/shop".into(),
+			..Default::default()
+		});
+		// Même écriture que le projet : `\` n'est un séparateur que sous Windows,
+		// et la CI joue aussi ce test sur macOS et Linux.
+		assert!(config.add_gate_command("D:/code/shop", "pnpm lint"));
+		assert_eq!(
+			config.projects[0].workflow.gate_commands,
+			vec!["pnpm test", "pnpm lint"]
+		);
+		assert!(!config.add_gate_command("D:/code/shop", " pnpm lint "));
+		// Les réglages globaux ne bougent pas.
+		assert_eq!(config.workflow.gate_commands, vec!["pnpm test"]);
+		// Un dépôt sans projet : la porte va aux réglages globaux.
+		assert!(config.add_gate_command("D:/ailleurs", "cargo test"));
+		assert_eq!(config.workflow.gate_commands, vec!["pnpm test", "cargo test"]);
 	}
 }

@@ -85,6 +85,94 @@ pub fn commands_for(repo: &str) -> Vec<String> {
 		.collect()
 }
 
+/// Les commandes qui jugent une tâche : celles du dépôt, puis sa propre
+/// commande de preuve (`Task::check`), qui doit passer sur son rendu.
+pub fn commands_for_task(repo: &str, task: &mission::Task) -> Vec<String> {
+	let mut commands = commands_for(repo);
+	let check = task.check.trim();
+	if !check.is_empty() && !commands.iter().any(|command| command == check) {
+		commands.push(check.to_string());
+	}
+	commands
+}
+
+/// Le préfixe du commit qui pose la preuve avant le travail.
+pub const RED_PREFIX: &str = "test(red)";
+
+/// Le dernier commit `test(red)` d'une liste `sha<TAB>sujet`, dans l'ordre
+/// chronologique. Pur.
+///
+/// Le dernier, pas le premier : une reprise commence par un nouveau test
+/// rouge, celui du défaut renvoyé. Rejouer le premier — vu sur une vraie
+/// mission, où l'exécutant avait posé un `test(red)` pour le nom de fichier en
+/// reprise — prouvait encore le test d'origine, jamais celui de la correction.
+pub fn red_commit_in(log: &str) -> Option<String> {
+	log.lines().rev().find_map(|line| {
+		let (sha, subject) = line.split_once('\t')?;
+		subject
+			.trim()
+			.to_lowercase()
+			.starts_with(RED_PREFIX)
+			.then(|| sha.trim().to_string())
+	})
+}
+
+/// Prouve que la commande de la tâche échouait avant son travail.
+///
+/// Un test écrit après le code passe par construction : il décrit ce que le
+/// code fait, pas ce qu'on lui demandait, et il ne dit rien d'un code qui
+/// ne marcherait pas. Le « rouge avant vert » est la seule façon de savoir
+/// qu'un test attrape le défaut qu'il prétend couvrir — mais un exécutant qui
+/// écrit « j'ai vérifié que le test échouait » est cru sur parole. Ici, le
+/// cockpit le rejoue : il remonte au commit `test(red)` que l'exécutant a posé
+/// avant d'implémenter, y joue `check`, et exige l'échec.
+///
+/// Sur place, dans le worktree de la tâche, plutôt que dans un worktree neuf :
+/// une suite Rust ou un `node_modules` se reconstruiraient de zéro. Le
+/// worktree revient toujours sur sa branche, échec compris.
+///
+/// `Ok(sha)` : le commit rouge, sur lequel `check` a bien échoué.
+/// `Err(raison)` : la preuve manque, ou ne prouve rien.
+async fn prove_red(
+	runner: &Runner,
+	worktree: &str,
+	branch: &str,
+	excluded: &[String],
+	check: &str,
+) -> Result<String, String> {
+	let cwd = std::path::Path::new(worktree);
+	let mut args = vec![
+		"log".to_string(),
+		"--reverse".into(),
+		"--no-merges".into(),
+		"--format=%H%x09%s".into(),
+		"HEAD".into(),
+	];
+	args.extend(excluded.iter().filter(|b| !b.is_empty()).map(|b| format!("^{b}")));
+	let args: Vec<&str> = args.iter().map(String::as_str).collect();
+	let log = crate::git::run_git(cwd, &args).await.map_err(|e| e.to_string())?;
+	let Some(red) = red_commit_in(&log) else {
+		return Err(crate::i18n::tf("mission.gate.noRedCommit", &[("prefix", &RED_PREFIX)]));
+	};
+	crate::git::run_git(cwd, &["checkout", "--quiet", "--detach", &red])
+		.await
+		.map_err(|e| crate::i18n::tf("mission.gate.redCheckout", &[("error", &e)]))?;
+	let outcome = run_with(runner, worktree, &[check.to_string()], TIMEOUT).await;
+	// Toujours revenir, quoi qu'ait donné la commande : la porte sur le
+	// rendu, et l'exécutant d'une reprise, travaillent sur la branche.
+	let back = crate::git::run_git(cwd, &["checkout", "--quiet", branch]).await;
+	if let Err(error) = back {
+		return Err(crate::i18n::tf("mission.gate.redCheckout", &[("error", &error)]));
+	}
+	if outcome.passed {
+		return Err(crate::i18n::tf(
+			"mission.gate.redPassed",
+			&[("check", &check), ("commit", &red.chars().take(8).collect::<String>())],
+		));
+	}
+	Ok(red)
+}
+
 /// Ce qu'une suite de commandes a rendu.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outcome {
@@ -333,10 +421,19 @@ pub fn start(mission_id: &str, task_id: &str) -> Gate {
 	let Some(task) = mission.tasks.iter().find(|task| task.id == task_id) else {
 		return Gate::None;
 	};
-	let commands = commands_for(&mission.cwd);
+	let commands = commands_for_task(&mission.cwd, task);
 	if commands.is_empty() {
 		return Gate::None;
 	}
+	let check = task.check.trim().to_string();
+	let branch = mission::working_branch(task).to_string();
+	// Ce qui n'est pas le travail de la tâche : l'intégration, et ses prérequis.
+	let mut excluded = vec![mission.branch.clone()];
+	excluded.extend(
+		mission::dependencies(&mission, task)
+			.iter()
+			.map(|sister| mission::working_branch(sister).to_string()),
+	);
 	let refuse = |reason: String| {
 		let _ = mission::set_task_gate(mission_id, task_id, Gate::Failed, &reason, "");
 		Gate::Failed
@@ -370,10 +467,39 @@ pub fn start(mission_id: &str, task_id: &str) -> Gate {
 		// Le code jugé, lu avant de jouer les commandes : c'est celui-là que le
 		// verdict concerne, et l'historique s'en sert pour dire lequel a échoué
 		// et le rouvrir. Une lecture ratée laisse le verdict intact.
+		// Un cockpit arrêté en pleine preuve a pu laisser le worktree sur le
+		// commit rouge : on le remet sur sa branche avant de juger quoi que ce soit.
+		if !branch.is_empty() {
+			let _ = crate::git::run_git(std::path::Path::new(&worktree), &["checkout", "--quiet", &branch]).await;
+		}
 		let commit = crate::git::run_git(std::path::Path::new(&worktree), &["rev-parse", "HEAD"])
 			.await
 			.map(|sha| sha.trim().to_string())
 			.unwrap_or_default();
+		// Le rouge d'abord : une commande de preuve qui passait déjà avant le
+		// travail ne prouve rien, et le vert qui suivrait serait une illusion.
+		if !check.is_empty() {
+			match prove_red(&runner, &worktree, &branch, &excluded, &check).await {
+				Ok(red) => {
+					let _ = mission::set_task_red(&mission_id, &task_id, &red);
+				}
+				Err(reason) => {
+					if !is_current(&marker, generation) {
+						return;
+					}
+					let _ = mission::set_task_red(&mission_id, &task_id, "");
+					let _ = mission::set_task_gate(&mission_id, &task_id, Gate::Failed, &reason, &commit);
+					crate::journal::record(
+						"mission",
+						&crate::i18n::t("mission.journal.gateFailed"),
+						&title,
+						false,
+						&reason,
+					);
+					return;
+				}
+			}
+		}
 		let outcome = run_with(&runner, &worktree, &commands, TIMEOUT).await;
 		if !is_current(&marker, generation) {
 			return;
@@ -527,5 +653,84 @@ mod tests {
 		assert!(Gate::Failed.holds());
 		assert!(!Gate::Passed.holds());
 		assert!(!Gate::None.holds());
+	}
+
+	/// Le commit rouge est le dernier `test(red)` de la branche — celui de la
+	/// dernière reprise —, quelle que soit la casse ; sans lui, pas de preuve.
+	#[test]
+	fn le_commit_rouge_est_le_dernier_test_red() {
+		let log = "aaa\tfeat: prépare\nbbb\tTest(red): le total arrondit chaque ligne\nccc\tfix: arrondi\nddd\ttest(red): le défaut renvoyé en reprise\n";
+		assert_eq!(red_commit_in(log), Some("ddd".into()));
+		assert_eq!(red_commit_in("aaa\tfeat: tout d'un coup\n"), None);
+	}
+
+	/// La commande de preuve d'une tâche passe après celles du dépôt, une fois.
+	#[test]
+	fn la_preuve_de_la_tache_rejoint_les_portes() {
+		let task = mission::Task {
+			check: " cargo test total ".into(),
+			..Default::default()
+		};
+		let commands = commands_for_task("", &task);
+		assert_eq!(commands.last().map(String::as_str), Some("cargo test total"));
+		assert_eq!(commands.iter().filter(|c| c.as_str() == "cargo test total").count(), 1);
+	}
+
+	/// Le rouge avant le vert, rejoué sur un vrai dépôt : la preuve passe quand
+	/// la commande échouait sur le commit `test(red)`, et elle est refusée
+	/// quand le test passait déjà — il ne prouvait rien.
+	#[tokio::test]
+	async fn le_rouge_est_rejoue_sur_le_commit_test_red() {
+		let dir = std::env::temp_dir().join(format!("cockpit-rouge-{}", std::process::id()));
+		let _ = std::fs::remove_dir_all(&dir);
+		std::fs::create_dir_all(&dir).unwrap();
+		let cwd = dir.as_path();
+		let git = |args: &[&str]| {
+			let out = std::process::Command::new("git")
+				.current_dir(cwd)
+				.args(args)
+				.output()
+				.unwrap();
+			assert!(
+				out.status.success(),
+				"git {args:?}: {}",
+				String::from_utf8_lossy(&out.stderr)
+			);
+		};
+		git(&["init", "-q", "-b", "main"]);
+		git(&["config", "user.email", "test@example.com"]);
+		git(&["config", "user.name", "Test"]);
+		// Les fins de ligne restent celles qu'on écrit : la comparaison porte sur le contenu.
+		git(&["config", "core.autocrlf", "false"]);
+		std::fs::write(dir.join("total.txt"), "10.01\n").unwrap();
+		git(&["add", "."]);
+		git(&["commit", "-q", "-m", "init"]);
+		git(&["switch", "-q", "-c", "tache"]);
+		// Le test : le total doit valoir 10.
+		std::fs::write(dir.join("attendu.txt"), "10\n").unwrap();
+		git(&["add", "."]);
+		git(&["commit", "-q", "-m", "test(red): le total arrondit chaque ligne"]);
+		// Le correctif.
+		std::fs::write(dir.join("total.txt"), "10\n").unwrap();
+		git(&["commit", "-qam", "fix: arrondi par ligne"]);
+
+		let check = "cmp -s total.txt attendu.txt";
+		let worktree = dir.to_string_lossy().to_string();
+		let red = prove_red(&Runner::Host, &worktree, "tache", &["main".into()], check)
+			.await
+			.expect("la preuve doit passer");
+		assert!(!red.is_empty());
+		// Le worktree est revenu sur sa branche, et le vert passe.
+		let head = crate::git::current_branch(cwd).await.unwrap();
+		assert_eq!(head.trim(), "tache");
+		assert!(run(&worktree, &[check.into()], TIMEOUT).await.passed);
+
+		// Un test qui passe déjà avant le travail ne prouve rien.
+		let refus = prove_red(&Runner::Host, &worktree, "tache", &["main".into()], "true").await;
+		assert!(refus.is_err(), "{refus:?}");
+		// Sans commit `test(red)`, pas de preuve.
+		let sans = prove_red(&Runner::Host, &worktree, "tache", &["tache".into()], check).await;
+		assert!(sans.is_err());
+		let _ = std::fs::remove_dir_all(&dir);
 	}
 }

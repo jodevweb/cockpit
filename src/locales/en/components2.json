@@ -219,7 +219,7 @@
 	"missionJourney": {
 		"journey": {
 			"understanding": "Understanding",
-			"approach": "Approach",
+			"approach": "Spec",
 			"split": "Breakdown",
 			"execution": "Execution",
 			"delivery": "Delivery"
@@ -227,19 +227,19 @@
 		"copy": {
 			"understanding": {
 				"working": "The lead is reading the ticket",
-				"workingHint": "Read it on the left at the same time. In a moment, it will tell you what it understood — ten lines at most, with its questions set apart.",
+				"workingHint": "Read it on the left at the same time. In a moment, it will tell you what it understood — ten lines at most — and ask you the decisions it cannot make alone, each with the answer it recommends.",
 				"proposal": "What the lead understood",
-				"approve": "Approve — move on to the approach"
+				"approve": "Approve — move on to the spec"
 			},
 			"approach": {
-				"working": "The lead is preparing its approach",
-				"workingHint": "How it plans to go about it: the steps, the places in the code, the order, the risks. No split between executors yet.",
-				"proposal": "The proposed approach",
+				"working": "The lead is writing the spec",
+				"workingHint": "What we build, for whom, and how we will know it works: the problem, the user stories, the test seams, what is out of scope. No code and no files — that is the breakdown's job.",
+				"proposal": "The proposed spec",
 				"approve": "Approve — move on to the breakdown"
 			},
 			"split": {
 				"working": "The lead is breaking down the work",
-				"workingHint": "Who does what, where, and in what order — true to the approach you approved. Nothing starts before you agree.",
+				"workingHint": "Vertical slices true to the spec you approved: each task with its acceptance criteria, the command that proves them, and the tasks it waits for. Nothing starts before you agree.",
 				"proposal": "The proposed breakdown",
 				"approve": "Approve — launch the executors"
 			}
@@ -297,7 +297,10 @@
 			"wholeRepoNoScope": "the whole repository — no scope declared",
 			"after": "starts after “{{title}}”",
 			"hideBrief": "Hide the brief",
-			"readBrief": "Read its full brief"
+			"readBrief": "Read its full brief",
+			"check": "proved by",
+			"checkTitle": "Cockpit plays this command on the worker's test(red) commit, where it must fail, then on its branch, where it must pass.",
+			"noCheck": "no proof command: only the review will judge it"
 		},
 		"decision": {
 			"splitApproved": "Breakdown approved — the executors are off.",
@@ -309,7 +312,7 @@
 			"feedbackLabel": "A clarification, a correction?",
 			"placeholder": {
 				"understanding": "E.g.: it's not the admin screen that's targeted, it's the customer area.",
-				"approach": "E.g.: reuse the existing export service rather than creating one.",
+				"approach": "E.g.: a customer with no invoice that month must not get an empty file.",
 				"split": "E.g.: merge the two front-end tasks, they touch the same files."
 			},
 			"unanswered_one": "{{count}} question unanswered: if you approve, the lead will decide on its own.",
@@ -317,7 +320,11 @@
 			"withFeedback": "Approving also passes on your clarification.",
 			"nothingWithoutYou": "Nothing goes out without your approval.",
 			"correctTitle": "Write what's wrong: without a reason, the lead would make the same proposal again.",
-			"requestVersion": "Request a new version"
+			"requestVersion": "Request a new version",
+			"acceptAll": "Accept all recommendations",
+			"recommended": "Recommended:",
+			"accept": "Accept",
+			"sendAnswers": "Send my answers"
 		},
 		"verdict": {
 			"approved": "Approved",
@@ -335,6 +342,20 @@
 			"assignee": "Assigned to {{name}}",
 			"noDescription": "No description.",
 			"comments": "Comments · {{count}}"
+		},
+		"spec": {
+			"problem": "Problem",
+			"solution": "Solution",
+			"storiesTitle": "User stories",
+			"stories_one": "{{count}} story",
+			"stories_other": "{{count}} stories",
+			"seams": "Where it will be tested",
+			"outOfScope": "Out of scope"
+		},
+		"terms": {
+			"title": "Domain language",
+			"hint": "Approved with this step, these terms go into GLOSSARY.md and every agent's instructions.",
+			"avoid": "Avoid: {{words}}"
 		}
 	},
 	"workspaceTiles": {

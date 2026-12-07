@@ -705,6 +705,9 @@ export const api = {
 			feedback?: string,
 			answers?: string[],
 		) => call<Mission>("mission_review", { id, step, approved, feedback, answers }),
+		/** Reprend une porte proposée par la retro dans les réglages du projet. */
+		retroAdopt: (id: string, index: number) =>
+			call<Mission>("mission_retro_adopt", { id, index }),
 		setState: (id: string, state: MissionState, note?: string) =>
 			call<Mission>("mission_state", { id, state, note }),
 		addTask: (id: string, task: MissionTask) =>

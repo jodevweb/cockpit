@@ -158,8 +158,11 @@ async fn run(app: &tauri::AppHandle, call: &Call) -> Result<Value> {
 
 	match call.tool.as_str() {
 		"understand" => submit_draft(&mission, mission::Step::Understanding, input),
-		"approach" => submit_draft(&mission, mission::Step::Approach, input),
+		// `approach` : le nom d'avant la spec, qu'un maître lancé avant la mise à
+		// jour connaît encore.
+		"spec" | "approach" => submit_draft(&mission, mission::Step::Approach, input),
 		"plan" => submit_plan(&mission, input),
+		"retro" => retro(&mission, input),
 		"status" => Ok(status(&mission)),
 		"spawn" => spawn_task(app, &mission, input).await,
 		"rework" => rework_task(app, &mission, input),
@@ -194,18 +197,95 @@ fn verifier_roles(mission: &Mission) -> std::collections::HashSet<String> {
 		.collect()
 }
 
-fn submit_draft(mission: &Mission, step: mission::Step, input: &Value) -> Result<Value> {
-	let questions: Vec<String> = input
-		.get("questions")
-		.and_then(|value| value.as_array())
+/// Une liste de textes, telle qu'un modèle l'écrit : tableau de chaînes, ou
+/// chaîne seule quand il n'y a qu'un élément.
+fn input_list(input: &Value, key: &str) -> Vec<String> {
+	match input.get(key) {
+		Some(Value::Array(items)) => items
+			.iter()
+			.filter_map(|item| item.as_str().map(|text| text.trim().to_string()))
+			.filter(|text| !text.is_empty())
+			.collect(),
+		Some(Value::String(text)) if !text.trim().is_empty() => vec![text.trim().to_string()],
+		_ => Vec::new(),
+	}
+}
+
+/// Les questions d'un tour, et la réponse que le maître recommande pour chacune.
+///
+/// Une question peut arriver en texte seul (l'ancien format, ou un moteur qui
+/// simplifie) : elle reste posée, sans recommandation.
+fn read_questions(input: &Value) -> (Vec<String>, Vec<String>) {
+	let Some(items) = input.get("questions").and_then(Value::as_array) else {
+		return (Vec::new(), Vec::new());
+	};
+	items
+		.iter()
+		.filter_map(|item| match item {
+			Value::String(question) => Some((question.clone(), String::new())),
+			Value::Object(_) => Some((
+				input_text(item, "question").to_string(),
+				input_text(item, "recommendation").to_string(),
+			)),
+			_ => None,
+		})
+		.unzip()
+}
+
+fn read_terms(input: &Value) -> Vec<mission::Term> {
+	input
+		.get("terms")
+		.and_then(Value::as_array)
 		.map(|items| {
 			items
 				.iter()
-				.filter_map(|item| item.as_str().map(str::to_string))
+				.map(|item| mission::Term {
+					term: input_text(item, "term").to_string(),
+					definition: input_text(item, "definition").to_string(),
+					avoid: input_list(item, "avoid"),
+				})
 				.collect()
 		})
-		.unwrap_or_default();
-	mission::submit_draft(&mission.id, step, input_text(input, "summary"), questions)?;
+		.unwrap_or_default()
+}
+
+fn read_spec(input: &Value) -> Option<mission::Spec> {
+	let problem = input_text(input, "problem");
+	let solution = input_text(input, "solution");
+	if problem.trim().is_empty() && solution.trim().is_empty() {
+		return None;
+	}
+	Some(mission::Spec {
+		problem: problem.trim().to_string(),
+		solution: solution.trim().to_string(),
+		stories: input_list(input, "stories"),
+		seams: input_list(input, "seams"),
+		out_of_scope: input_list(input, "outOfScope"),
+	})
+}
+
+fn submit_draft(mission: &Mission, step: mission::Step, input: &Value) -> Result<Value> {
+	let (questions, recommendations) = read_questions(input);
+	let spec = if step == mission::Step::Approach {
+		read_spec(input)
+	} else {
+		None
+	};
+	mission::submit_draft(
+		&mission.id,
+		step,
+		mission::Proposal {
+			text: input_text(input, "summary").to_string(),
+			questions,
+			recommendations,
+			terms: if step == mission::Step::Understanding {
+				read_terms(input)
+			} else {
+				Vec::new()
+			},
+			spec,
+		},
+	)?;
 	Ok(json!({
 		"state": step.awaiting(),
 		"message": format!(
@@ -217,7 +297,8 @@ fn submit_draft(mission: &Mission, step: mission::Step, input: &Value) -> Result
 }
 
 fn submit_plan(mission: &Mission, input: &Value) -> Result<Value> {
-	let tasks = read_tasks(input, &mission.branch)?;
+	let verifiers = verifier_roles(mission);
+	let tasks = read_tasks(input, &mission.branch, |role| verifiers.contains(role))?;
 	if tasks.is_empty() {
 		return Err(CockpitError::msg("A plan without tasks commits no one."));
 	}
@@ -253,6 +334,11 @@ fn status(mission: &Mission) -> Value {
 			"verdict": task.verdict,
 			// Les portes du dépôt sur son dernier rendu.
 			"gate": task.gate,
+			// Ce qui doit être vrai à la fin, et la commande qui le prouve.
+			"acceptance": task.acceptance,
+			"check": task.check,
+			"redProven": !task.red_commit.is_empty(),
+			"after": task.after,
 			"note": task.note,
 		})).collect::<Vec<_>>(),
 	})
@@ -479,7 +565,10 @@ async fn merge_delivered_tasks(
 		let own = brings_own_commits(cwd, &branche).await;
 		let judges_only =
 			verifiers.contains(&task.role) && !authored_commits(mission, task, |role| verifiers.contains(role)).await;
-		let decision = mission::gate_decision(task.gate, !gate_commands.is_empty(), judges_only);
+		// Une tâche qui porte sa propre preuve (`check`) passe les portes même
+		// quand le dépôt n'en déclare aucune.
+		let declared = !gate_commands.is_empty() || !task.check.trim().is_empty();
+		let decision = mission::gate_decision(task.gate, declared, judges_only);
 		// Rendue avant que les portes existent, ou retrouvée au démarrage :
 		// elle passe les portes comme les autres.
 		let decision = if decision == mission::GateDecision::Start {
@@ -567,8 +656,20 @@ async fn scope_refusal(mission: &Mission, task: &Task, cwd: &std::path::Path, br
 	} else {
 		&task.base
 	};
-	// Un diff illisible ne vaut pas un diff propre : on ne fusionne pas.
-	let mut refus = match files_outside_scope(cwd, base, branche, &task.scope).await {
+	// Avec des prérequis, sa branche porte aussi leurs commits : on ne lit que
+	// les siens. Un diff illisible ne vaut pas un diff propre : on ne fusionne pas.
+	let lecture = if task.after.is_empty() {
+		files_outside_scope(cwd, base, branche, &task.scope).await
+	} else {
+		let mut excluded = vec![mission.branch.clone(), base.to_string()];
+		excluded.extend(
+			mission::dependencies(mission, task)
+				.iter()
+				.map(|sister| mission::working_branch(sister).to_string()),
+		);
+		own_files_outside_scope(cwd, branche, &excluded, &task.scope).await
+	};
+	let mut refus = match lecture {
 		Ok(files) if files.is_empty() => return None,
 		Ok(files) => json!({ "files": files }),
 		Err(error) => json!({ "error": error.to_string() }),
@@ -691,6 +792,31 @@ fn gates_message(merges: &Merges) -> String {
 	texte
 }
 
+/// La retro du maître : ce qu'il faudrait changer dans l'environnement des
+/// agents pour que la prochaine mission évite ce que celle-ci a subi.
+fn retro(mission: &Mission, input: &Value) -> Result<Value> {
+	let items: Vec<mission::RetroItem> = input
+		.get("items")
+		.and_then(Value::as_array)
+		.map(|items| {
+			items
+				.iter()
+				.map(|item| mission::RetroItem {
+					kind: input_text(item, "kind").to_string(),
+					text: input_text(item, "text").to_string(),
+					command: input_text(item, "command").to_string(),
+					adopted: false,
+				})
+				.collect()
+		})
+		.unwrap_or_default();
+	let updated = mission::set_retro(&mission.id, &items)?;
+	Ok(json!({
+		"recorded": updated.retro.len(),
+		"message": "Retro recorded. The user will decide which proposals to adopt.",
+	}))
+}
+
 fn report(mission: &Mission, input: &Value) -> Result<Value> {
 	let summary = input_text(input, "summary");
 	if summary.trim().is_empty() {
@@ -798,71 +924,154 @@ async fn team_pr_handoff(mission: &Mission, command: &str) -> Result<Value> {
 }
 
 /// Lit les tâches d'un plan, en complétant ce que le maître a laissé implicite.
-fn read_tasks(input: &Value, integration: &str) -> Result<Vec<Task>> {
+///
+/// Les dépendances (`after`) se résolvent ici, une fois pour toutes : le maître
+/// nomme une sœur par l'identifiant qu'il lui a donné, par son titre ou par sa
+/// branche, et la tâche ne retient que des identifiants. Une référence qui ne
+/// désigne personne est refusée tout de suite — attendue au lancement, elle
+/// retenait la tâche pour toujours sans que rien ne le dise.
+///
+/// Une tâche qui implémente sans critère d'acceptation est refusée aussi : sans
+/// eux, personne ne sait quand elle a fini, ni à quoi la relecture la mesure.
+fn read_tasks(input: &Value, integration: &str, verifies: impl Fn(&str) -> bool) -> Result<Vec<Task>> {
 	let entries = input
 		.get("tasks")
 		.and_then(|value| value.as_array())
 		.ok_or_else(|| CockpitError::msg("The plan must carry a list of tasks."))?;
 
-	Ok(entries
-		.iter()
-		.map(|entry| {
-			let text = |key: &str| {
-				entry
-					.get(key)
-					.and_then(|value| value.as_str())
-					.unwrap_or_default()
-					.to_string()
-			};
-			let title = text("title");
-			let branch = {
-				let declared = text("branch");
-				if declared.is_empty() {
-					// Un nom de branche lisible vaut mieux qu'un identifiant : c'est
-					// lui qu'on lira dans `git log` dans six mois.
-					format!("{}-{}", integration.trim_end_matches('/'), text("role"))
-				} else {
-					declared
-				}
-			};
-			Task {
-				id: crate::mission::identifier(),
-				role: text("role"),
-				title,
-				brief: text("brief"),
-				scope: entry
-					.get("scope")
-					.and_then(|value| value.as_array())
-					.map(|list| list.iter().filter_map(|item| item.as_str().map(String::from)).collect())
-					.unwrap_or_default(),
-				base: {
-					let base = text("base");
-					if base.is_empty() {
-						integration.to_string()
-					} else {
-						base
-					}
-				},
-				branch,
-				worktree: String::new(),
-				session_id: None,
-				engine_session: String::new(),
-				verdict: String::new(),
-				actual_branch: String::new(),
-				state: TaskState::Planned,
-				note: String::new(),
-				attempts: 0,
-				reproaches: Vec::new(),
-				started_at: None,
-				finished_at: None,
-				checkpoint: String::new(),
-				worked_seconds: 0,
-				gate: crate::mission::Gate::None,
-				gate_output: String::new(),
-				gate_commit: String::new(),
+	let mut tasks: Vec<Task> = Vec::new();
+	let mut references: Vec<Vec<String>> = Vec::new();
+	for entry in entries {
+		let text = |key: &str| input_text(entry, key).trim().to_string();
+		let title = text("title");
+		let role = text("role");
+		let branch = {
+			let declared = text("branch");
+			if declared.is_empty() {
+				// Un nom de branche lisible vaut mieux qu'un identifiant : c'est
+				// lui qu'on lira dans `git log` dans six mois.
+				format!("{}-{}", integration.trim_end_matches('/'), role)
+			} else {
+				declared
 			}
+		};
+		// L'identifiant du maître, s'il en donne un : c'est par lui que ses
+		// tâches se désignent entre elles, et qu'un plan redéclaré retrouve le
+		// travail déjà fait (`preserve_progress`).
+		let id = {
+			let declared: String = text("id")
+				.chars()
+				.filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+				.collect();
+			if declared.is_empty() || tasks.iter().any(|task| task.id == declared) {
+				crate::mission::identifier()
+			} else {
+				declared
+			}
+		};
+		let acceptance = input_list(entry, "acceptance");
+		if acceptance.is_empty() && !verifies(&role) {
+			return Err(CockpitError::msg(format!(
+				"Task \"{title}\" has no acceptance criteria. Give each implementation task the \
+				 behaviours that must be true when it is done, each one checkable on its own."
+			)));
+		}
+		references.push(input_list(entry, "after"));
+		tasks.push(Task {
+			id,
+			role,
+			title,
+			brief: text("brief"),
+			scope: input_list(entry, "scope"),
+			base: {
+				let base = text("base");
+				if base.is_empty() {
+					integration.to_string()
+				} else {
+					base
+				}
+			},
+			branch,
+			acceptance,
+			check: text("check"),
+			state: TaskState::Planned,
+			..Default::default()
+		});
+	}
+
+	// Seconde passe : toutes les tâches existent, leurs noms peuvent se résoudre.
+	let resolved: Vec<Vec<String>> = references
+		.iter()
+		.enumerate()
+		.map(|(rank, refs)| {
+			refs.iter()
+				.map(|reference| {
+					tasks
+						.iter()
+						.enumerate()
+						.find(|(other, task)| {
+							*other != rank
+								&& (task.id == *reference
+									|| task.title.eq_ignore_ascii_case(reference)
+									|| task.branch == *reference)
+						})
+						.map(|(_, task)| task.id.clone())
+						.ok_or_else(|| {
+							CockpitError::msg(format!(
+								"Task \"{}\" comes after \"{reference}\", which names no task of \
+								 this plan. Use the `id` you gave the other task.",
+								tasks[rank].title
+							))
+						})
+				})
+				.collect::<Result<Vec<_>>>()
 		})
-		.collect())
+		.collect::<Result<_>>()?;
+	for (task, after) in tasks.iter_mut().zip(resolved) {
+		task.after = after;
+	}
+	if let Some(cycle) = dependency_cycle(&tasks) {
+		return Err(CockpitError::msg(format!(
+			"The tasks wait for one another in a circle ({cycle}): none of them could ever start."
+		)));
+	}
+	Ok(tasks)
+}
+
+/// Un cycle dans les dépendances, nommé par les titres de ses tâches. Pur.
+fn dependency_cycle(tasks: &[Task]) -> Option<String> {
+	fn visit<'a>(
+		task: &'a Task,
+		tasks: &'a [Task],
+		path: &mut Vec<&'a str>,
+		done: &mut std::collections::HashSet<&'a str>,
+	) -> Option<String> {
+		if let Some(start) = path.iter().position(|id| *id == task.id) {
+			let titles: Vec<&str> = path[start..]
+				.iter()
+				.filter_map(|id| tasks.iter().find(|t| t.id == *id).map(|t| t.title.as_str()))
+				.collect();
+			return Some(format!("{} → {}", titles.join(" → "), task.title));
+		}
+		if done.contains(task.id.as_str()) {
+			return None;
+		}
+		path.push(&task.id);
+		for id in &task.after {
+			if let Some(next) = tasks.iter().find(|t| &t.id == id) {
+				if let Some(cycle) = visit(next, tasks, path, done) {
+					return Some(cycle);
+				}
+			}
+		}
+		path.pop();
+		done.insert(&task.id);
+		None
+	}
+	let mut done = std::collections::HashSet::new();
+	tasks
+		.iter()
+		.find_map(|task| visit(task, tasks, &mut Vec::new(), &mut done))
 }
 
 /// Crée une branche et son worktree, depuis une base.
@@ -1025,6 +1234,139 @@ pub async fn sync_verifier_worktree(mission: &mission::Mission, task: &Task, wor
 	}
 
 	Ok(report)
+}
+
+/// Fusionne dans le worktree d'une tâche les branches des sœurs dont elle
+/// dépend (`Task::after`).
+///
+/// Une base ne pouvait désigner qu'une sœur : la tâche qui avait besoin du
+/// schéma *et* de l'API partait de l'une et réinventait l'autre. Ici, chaque
+/// prérequis livré entre dans son terrain avant qu'elle démarre — et à chaque
+/// reprise, puisqu'une sœur a pu livrer une correction entre-temps.
+///
+/// Avance rapide permise (comme `sync_verifier_worktree`). Un conflit est
+/// annulé et rendu en erreur : l'exécutant ne saurait pas le résoudre sans
+/// sortir de son périmètre, c'est au maître de trancher.
+pub async fn merge_dependencies(mission: &mission::Mission, task: &Task, worktree: &str) -> Result<Vec<String>> {
+	let path = std::path::Path::new(worktree);
+	let mut merged = Vec::new();
+	for sister in mission::dependencies(mission, task) {
+		let branche = mission::working_branch(sister).to_string();
+		if branche.is_empty() || branche == task.branch {
+			continue;
+		}
+		if let Err(error) = crate::git::run_git(path, &["merge", "--ff", "--no-edit", &branche]).await {
+			let _ = crate::git::run_git(path, &["merge", "--abort"]).await;
+			return Err(CockpitError::msg(crate::i18n::tf(
+				"orchestrator.dependencyConflict",
+				&[("task", &sister.title), ("branch", &branche), ("error", &error)],
+			)));
+		}
+		merged.push(branche);
+	}
+	Ok(merged)
+}
+
+/// Les fichiers que la tâche a écrits elle-même, hors de son périmètre.
+///
+/// Une tâche qui dépend de sœurs porte leurs commits sur sa branche : les
+/// compter dans son diff la faisait refuser pour les fichiers des autres. On
+/// ne lit donc que ses propres commits — ni ceux de l'intégration, ni ceux de
+/// ses prérequis, ni les fusions.
+async fn own_files_outside_scope(
+	cwd: &std::path::Path,
+	branch: &str,
+	excluded: &[String],
+	scope: &[String],
+) -> Result<Vec<String>> {
+	let mut args = vec![
+		"log".to_string(),
+		"--no-merges".into(),
+		"--no-renames".into(),
+		"--name-only".into(),
+		"--format=".into(),
+		"-z".into(),
+		branch.to_string(),
+	];
+	args.extend(excluded.iter().filter(|b| !b.is_empty()).map(|b| format!("^{b}")));
+	let args: Vec<&str> = args.iter().map(String::as_str).collect();
+	let changed = crate::git::run_git(cwd, &args).await?;
+	let mut files: Vec<String> = changed
+		.split(['\0', '\n'])
+		.map(str::trim)
+		.filter(|path| !path.is_empty() && !mission::within_scope(scope, path))
+		.map(str::to_string)
+		.collect();
+	files.sort();
+	files.dedup();
+	Ok(files)
+}
+
+/// Le `GLOSSARY.md` du dépôt, augmenté des termes de la mission. Pur.
+///
+/// Un terme déjà présent (titre en gras identique, casse ignorée) n'est pas
+/// réécrit : le glossaire du dépôt a pu être retouché à la main, et c'est sa
+/// version qui fait foi. Rend `None` quand il n'y a rien à ajouter.
+pub fn glossary_with(existing: &str, title: &str, terms: &[mission::Term]) -> Option<String> {
+	let known = |term: &str| {
+		let needle = format!("**{}**:", term.trim()).to_lowercase();
+		existing.to_lowercase().contains(&needle)
+	};
+	let fresh: Vec<&mission::Term> = terms.iter().filter(|term| !known(&term.term)).collect();
+	if fresh.is_empty() {
+		return None;
+	}
+	let mut text = if existing.trim().is_empty() {
+		format!(
+			"# {title}\n\nThe domain language of this project: the words to use in conversations, \
+			 issues and code, and the ones to avoid.\n\n## Language\n"
+		)
+	} else {
+		format!("{}\n", existing.trim_end())
+	};
+	for term in fresh {
+		text.push_str(&format!("\n**{}**:\n{}\n", term.term.trim(), term.definition.trim()));
+		if !term.avoid.is_empty() {
+			text.push_str(&format!("_Avoid_: {}\n", term.avoid.join(", ")));
+		}
+	}
+	Some(text)
+}
+
+/// Écrit les termes approuvés de la mission dans le `GLOSSARY.md` de la
+/// branche d'intégration, et le commite.
+///
+/// Dans la branche plutôt que dans le dépôt principal : le glossaire part avec
+/// la pull request, et se relit comme le reste. Les exécutants, qui partent de
+/// l'intégration, le trouvent dans leur worktree.
+pub async fn write_glossary(mission: &mission::Mission) -> Result<bool> {
+	if mission.glossary.is_empty() {
+		return Ok(false);
+	}
+	let worktree = integration_worktree(mission).await?;
+	let path = std::path::Path::new(&worktree).join("GLOSSARY.md");
+	let existing = std::fs::read_to_string(&path).unwrap_or_default();
+	let project = std::path::Path::new(&mission.cwd)
+		.file_name()
+		.map(|name| name.to_string_lossy().to_string())
+		.unwrap_or_else(|| "Glossary".into());
+	let Some(text) = glossary_with(&existing, &project, &mission.glossary) else {
+		return Ok(false);
+	};
+	std::fs::write(&path, text).map_err(|e| CockpitError::msg(format!("GLOSSARY.md: {e}")))?;
+	let cwd = std::path::Path::new(&worktree);
+	crate::git::run_git(cwd, &["add", "GLOSSARY.md"]).await?;
+	crate::git::run_git(
+		cwd,
+		&[
+			"commit",
+			"--no-verify",
+			"-m",
+			&format!("docs(glossary): terms of \"{}\"", mission.title),
+		],
+	)
+	.await?;
+	Ok(true)
 }
 
 /// La branche apporte-t-elle un commit à elle, hors fusions, que la branche
@@ -1194,6 +1536,7 @@ pub async fn integration_worktree(mission: &mission::Mission) -> Result<String> 
 		gate: crate::mission::Gate::None,
 		gate_output: String::new(),
 		gate_commit: String::new(),
+		..Default::default()
 	};
 	prepare_worktree(mission, &task).await
 }
@@ -1227,11 +1570,11 @@ mod tests {
 	fn le_plan_se_complete() {
 		let input = json!({
 			"tasks": [
-				{ "role": "backend", "title": "API de facturation" },
-				{ "role": "frontend", "title": "Écran de facturation", "branch": "feat/x-web" },
+				{ "role": "backend", "title": "API de facturation", "acceptance": ["une facture se crée"] },
+				{ "role": "frontend", "title": "Écran de facturation", "branch": "feat/x-web", "acceptance": "l'écran liste les factures" },
 			]
 		});
-		let tasks = read_tasks(&input, "feat/x").unwrap();
+		let tasks = read_tasks(&input, "feat/x", |role| role == "qa").unwrap();
 
 		// Sans base déclarée, on part de l'intégration.
 		assert_eq!(tasks[0].base, "feat/x");
@@ -1249,11 +1592,11 @@ mod tests {
 	fn chaque_tache_recoit_un_identifiant() {
 		let input = json!({
 			"tasks": [
-				{ "role": "backend", "title": "API" },
-				{ "role": "frontend", "title": "Écran" },
+				{ "role": "backend", "title": "API", "acceptance": ["a"] },
+				{ "role": "frontend", "title": "Écran", "acceptance": ["b"] },
 			]
 		});
-		let tasks = read_tasks(&input, "feat/x").unwrap();
+		let tasks = read_tasks(&input, "feat/x", |role| role == "qa").unwrap();
 
 		assert!(tasks.iter().all(|task| !task.id.trim().is_empty()));
 		assert_ne!(tasks[0].id, tasks[1].id);
@@ -1262,7 +1605,61 @@ mod tests {
 	/// Un plan sans tâche n'est pas un plan.
 	#[test]
 	fn un_plan_vide_est_refuse() {
-		assert!(read_tasks(&json!({}), "feat/x").is_err());
+		assert!(read_tasks(&json!({}), "feat/x", |_| false).is_err());
+	}
+
+	/// Sans critère d'acceptation, personne ne sait quand une tâche a fini ;
+	/// une recette, elle, juge celles des autres et n'en porte pas.
+	#[test]
+	fn une_tache_qui_implemente_porte_ses_criteres() {
+		let sans = json!({ "tasks": [{ "role": "backend", "title": "API" }] });
+		let erreur = read_tasks(&sans, "feat/x", |role| role == "qa")
+			.unwrap_err()
+			.to_string();
+		assert!(erreur.contains("acceptance"), "{erreur}");
+
+		let recette = json!({ "tasks": [{ "role": "qa", "title": "Recette" }] });
+		assert!(read_tasks(&recette, "feat/x", |role| role == "qa").is_ok());
+	}
+
+	/// Le maître nomme ses sœurs comme il veut — identifiant, titre, branche —
+	/// et la tâche ne retient que des identifiants.
+	#[test]
+	fn les_dependances_se_resolvent_en_identifiants() {
+		let input = json!({ "tasks": [
+			{ "id": "schema", "role": "backend", "title": "Schéma", "acceptance": ["a"] },
+			{ "id": "api", "role": "backend", "title": "API", "branch": "feat/x-api", "acceptance": ["b"], "after": ["schema"] },
+			{ "role": "frontend", "title": "Écran", "acceptance": ["c"], "after": ["API", "Schéma"] },
+			{ "role": "qa", "title": "Recette", "after": "feat/x-api" },
+		]});
+		let tasks = read_tasks(&input, "feat/x", |role| role == "qa").unwrap();
+		assert_eq!(tasks[0].id, "schema");
+		assert_eq!(tasks[1].after, vec!["schema"]);
+		assert_eq!(tasks[2].after, vec!["api".to_string(), "schema".to_string()]);
+		assert_eq!(tasks[3].after, vec!["api"]);
+	}
+
+	/// Une référence qui ne désigne personne retenait la tâche pour toujours :
+	/// elle est refusée à la lecture du plan, quand le maître peut encore la
+	/// corriger.
+	#[test]
+	fn une_dependance_inconnue_est_refusee() {
+		let input = json!({ "tasks": [
+			{ "role": "backend", "title": "API", "acceptance": ["a"], "after": ["fantôme"] },
+		]});
+		let erreur = read_tasks(&input, "feat/x", |_| false).unwrap_err().to_string();
+		assert!(erreur.contains("fantôme"), "{erreur}");
+	}
+
+	/// Deux tâches qui s'attendent l'une l'autre ne partiraient jamais.
+	#[test]
+	fn un_cycle_est_refuse() {
+		let input = json!({ "tasks": [
+			{ "id": "a", "role": "backend", "title": "A", "acceptance": ["x"], "after": ["b"] },
+			{ "id": "b", "role": "backend", "title": "B", "acceptance": ["y"], "after": ["a"] },
+		]});
+		let erreur = read_tasks(&input, "feat/x", |_| false).unwrap_err().to_string();
+		assert!(erreur.contains("circle"), "{erreur}");
 	}
 
 	/// La garde qui protège le dépôt principal se compare sur des dossiers, pas
@@ -1394,6 +1791,7 @@ mod tests {
 			tasks,
 			created_at: String::new(),
 			updated_at: String::new(),
+			..Default::default()
 		}
 	}
 
@@ -1422,6 +1820,7 @@ mod tests {
 			gate: crate::mission::Gate::None,
 			gate_output: String::new(),
 			gate_commit: String::new(),
+			..Default::default()
 		}
 	}
 
@@ -1623,5 +2022,31 @@ mod tests {
 		std::fs::remove_dir_all(&depot).ok();
 		std::fs::remove_dir_all(&backend).ok();
 		std::fs::remove_dir_all(&qa).ok();
+	}
+	/// Le glossaire se crée au premier terme, et un terme déjà présent — même
+	/// retouché à la main — n'est pas réécrit.
+	#[test]
+	fn le_glossaire_s_augmente_sans_reecrire() {
+		let facture = mission::Term {
+			term: "Facture".into(),
+			definition: "Une demande de paiement.".into(),
+			avoid: vec!["note".into()],
+		};
+		let neuf = glossary_with("", "shop", std::slice::from_ref(&facture)).unwrap();
+		assert!(neuf.starts_with("# shop"));
+		assert!(neuf.contains("**Facture**:\nUne demande de paiement.\n_Avoid_: note"));
+
+		let retouche = "# shop\n\n**facture**:\nMa définition.\n";
+		assert_eq!(glossary_with(retouche, "shop", std::slice::from_ref(&facture)), None);
+
+		let client = mission::Term {
+			term: "Client".into(),
+			definition: "Qui commande.".into(),
+			avoid: vec![],
+		};
+		let augmente = glossary_with(retouche, "shop", &[facture, client]).unwrap();
+		assert!(augmente.contains("Ma définition."));
+		assert!(augmente.contains("**Client**:\nQui commande."));
+		assert_eq!(augmente.matches("acture**").count(), 1);
 	}
 }

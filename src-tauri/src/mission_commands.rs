@@ -647,6 +647,29 @@ pub(crate) fn mission_stop(app: AppHandle, id: String) -> Result<mission::Missio
 	mission::set_state(&id, mission::MissionState::Failed, &i18n::t("lib.mission.stopped"))
 }
 
+/// Reprend une proposition de la retro dans les réglages du projet.
+///
+/// Seule une porte (`check`) se reprend d'un clic : c'est une commande, le
+/// cockpit sait où la ranger et la jouera à la prochaine tâche. Une règle de
+/// relecture ou un repère s'écrivent dans les fichiers du dépôt, et c'est à
+/// l'équipe de choisir où.
+#[tauri::command]
+pub(crate) fn mission_retro_adopt(id: String, index: usize) -> Result<mission::Mission> {
+	let mission = mission::get(&id)?;
+	let item = mission
+		.retro
+		.get(index)
+		.ok_or_else(|| CockpitError::msg(i18n::t("lib.mission.retroUnknown")))?;
+	if item.kind != "check" || item.command.trim().is_empty() {
+		return Err(CockpitError::msg(i18n::t("lib.mission.retroNotACheck")));
+	}
+	let mut config = config::Config::load();
+	if config.add_gate_command(&mission.cwd, &item.command) {
+		config.save().map_err(|error| CockpitError::msg(error.to_string()))?;
+	}
+	mission::mark_retro_adopted(&id, index)
+}
+
 /// Enregistre un plan et le met en attente d'approbation.
 #[tauri::command]
 pub(crate) fn mission_plan(id: String, plan: String, tasks: Vec<mission::Task>) -> Result<mission::Mission> {
@@ -774,6 +797,28 @@ pub async fn launch_task_agent(app: AppHandle, id: &str, task_id: &str, actor: &
 	// découvrait une incompatibilité qu'en la fusionnant elle-même, à la
 	// main — voir `orchestrator::sync_verifier_worktree`.
 	let mut cohabitation = String::new();
+	// Ses prérequis entrent dans son terrain avant qu'elle démarre — et à chaque
+	// reprise, une sœur a pu livrer une correction depuis. Un conflit ici, elle
+	// ne saurait pas le résoudre dans son périmètre : la tâche échoue en le
+	// disant, et c'est le maître qui tranche.
+	if !role.verifies && !task.after.is_empty() {
+		match orchestrator::merge_dependencies(&mission, &task, &cwd).await {
+			Ok(merged) if !merged.is_empty() => {
+				cohabitation = format!(
+					"\n\n── Work you build on ──\n\
+					 These sister branches are already merged into your worktree: {}. Build on \
+					 them; do not redo or modify what they deliver.",
+					merged.join(", "),
+				);
+			}
+			Ok(_) => {}
+			Err(error) => {
+				let raison = error.to_string();
+				let _ = mission::set_task_state(&mission.id, &task.id, mission::TaskState::Failed, &raison);
+				return Err(CockpitError::msg(raison));
+			}
+		}
+	}
 	if role.verifies {
 		match orchestrator::sync_verifier_worktree(&mission, &task, &cwd).await {
 			Ok(rapport) if !rapport.conflicts.is_empty() => {
@@ -839,6 +884,28 @@ pub async fn launch_task_agent(app: AppHandle, id: &str, task_id: &str, actor: &
 		brief = task.brief,
 	);
 	let prompt = format!("{prompt}{cohabitation}");
+
+	// Ce qu'il doit rendre vrai, comment le prouver, et les mots pour le dire.
+	// Pour une vérification : ce à quoi elle mesure le travail des autres.
+	let contract = if role.verifies {
+		let verifiers: std::collections::HashSet<String> = roles_for(&mission.cwd)
+			.into_iter()
+			.filter(|role| role.verifies)
+			.map(|role| role.id)
+			.collect();
+		format!(
+			"{}{}",
+			mission_contract(&mission),
+			verifier_contract(&mission, |role| verifiers.contains(role))
+		)
+	} else {
+		format!("{}{}", mission_contract(&mission), proof_instructions(&task))
+	};
+	let prompt = if contract.trim().is_empty() {
+		prompt
+	} else {
+		format!("{prompt}\n\n{}", contract.trim_end())
+	};
 
 	// Une vérification produit des preuves — captures, relevés d'API, rapports —
 	// et git les ignore : elles n'ont rien à faire dans la branche qui partira en
@@ -1143,7 +1210,10 @@ pub(crate) async fn launch_master(
 		 A worker only sees its own instructions: what you do not write to it, it \
 		 does not have. Two workers writing in the same place will get in each \
 		 other's way whatever you tell them.\n\n\
-		 {directive}\n\n{guided}{lessons}{conventions}{brief}",
+		 {plan_rules}\n\n\
+		 {directive}\n\n{guided}{contract}{lessons}{conventions}{brief}",
+		plan_rules = PLAN_RULES,
+		contract = mission_contract(&mission),
 		directive = i18n::reply_directive(),
 		conventions = brief::conventions_for(&mission.cwd),
 		guided = if mission.guided {
@@ -1263,6 +1333,171 @@ pub(crate) async fn launch_master(
 	Ok(session)
 }
 
+/// Le parcours guidé, tel que le maître le reçoit.
+///
+/// Trois accords, dans l'ordre où un produit se décide : ce qu'on a compris
+/// (et les mots pour le dire), ce qu'on construit et comment on saura que
+/// c'est fait, puis seulement qui le fait. La méthode des deux premiers vient
+/// des skills de Matt Pocock (`grilling`, `domain-modeling`, `to-spec`,
+/// `to-tickets` — github.com/mattpocock/skills, licence MIT), adaptée à un
+/// parcours où c'est le cockpit qui tient les accords.
+pub(crate) const GUIDED_STEPS: &str = "This mission is guided: the user decides what is built, you and the \
+workers decide how. Three agreements mark out your work; you only move on after theirs — the tools \
+refuse otherwise.
+
+1. Understanding (`understand`). Read the issue, its comments, then the code it touches, without \
+modifying anything. Return what you understood in 10 lines at most, for someone discovering the \
+issue: what is asked, why, what is out of scope. Simple words, one idea per line, no plan.
+   Then interview the user, in rounds. Map the open decisions as a tree: each decision unlocks the \
+ones hanging off it. A round asks the frontier only — the decisions whose prerequisites are settled \
+— at most 5, each with the answer you recommend, worded so that \"yes\" accepts it. Facts are your \
+job, never theirs: what the code, the history or the docs can tell you, look up yourself. Decisions \
+are theirs. After their answers, submit the next round; when no decision is left open, submit with \
+no questions.
+   Fix the language as you go. When a word is vague or overloaded (\"account\": the Customer or the \
+User?), propose a precise term in `terms` — what it IS in one or two sentences, and the words to \
+avoid. Only terms specific to this domain, never general programming concepts. The repository's \
+GLOSSARY.md, if any, is authoritative: call out any conflict with it. Approved terms are added to \
+GLOSSARY.md on the integration branch, and every worker receives them.
+2. Spec (`spec`). What we build, from the user's side: the problem, the solution, the user stories \
+(\"As a <actor>, I want <feature>, so that <benefit>\" — one per behaviour, extensive), the test \
+seams, what is out of scope. A seam is the public boundary where a behaviour is observed without \
+reaching inside: prefer existing seams, the highest possible, as few as possible. No file paths, \
+no code: they age within a week, a story stays true as long as the need does.
+3. Breakdown (`plan`). Tracer-bullet tasks faithful to the spec: each one a narrow but complete \
+path through every layer it needs, demoable or verifiable on its own, sized for one fresh context. \
+Prefactoring first (\"make the change easy, then make the easy change\"). A mechanical change that \
+breaks every call site at once is the exception: expand (add the new form beside the old), migrate \
+in batches, then contract. Each task carries its acceptance criteria, the tasks it comes `after`, \
+and — when a seam reaches it — the `check` command that proves them.
+
+After each submission, stop. The user's answer reaches you by message: an approval, or a \
+correction you take into account before submitting a new version.";
+
+/// Les règles du découpage, pour un maître guidé ou autonome.
+pub(crate) const PLAN_RULES: &str = "How a plan is judged:
+- Each implementation task has `acceptance`: the behaviours that must be true when it is done, \
+from the user's side, each checkable on its own. A plan without them is refused.
+- `check` is a command run from the repository root that exercises those criteria at a seam \
+(a test file, a test filter, a script). Cockpit plays it twice: on the worker's `test(red):` \
+commit it must FAIL, on the delivered branch it must PASS. A check that already passes before \
+the work proves nothing and blocks the merge. Leave it empty only when no automated seam can \
+reach the behaviour, and say why in the brief.
+- `after` lists the tasks that must deliver first, by the `id` you give them. Their branches are \
+merged into the worker's worktree before it starts. Only real dependencies: everything else runs \
+in parallel.
+- Write each brief as behaviour and contracts — types, signatures, shapes — not file paths or line \
+numbers. Say what is out of scope for the task.";
+
+/// Ce que tout agent de la mission doit partager : le vocabulaire approuvé et
+/// la spec validée. Vide pour une mission qui n'en a pas.
+pub(crate) fn mission_contract(mission: &mission::Mission) -> String {
+	let mut text = String::new();
+	if !mission.glossary.is_empty() {
+		let terms = mission
+			.glossary
+			.iter()
+			.map(|term| {
+				let avoid = if term.avoid.is_empty() {
+					String::new()
+				} else {
+					format!(" (avoid: {})", term.avoid.join(", "))
+				};
+				format!("- **{}**: {}{avoid}", term.term, term.definition)
+			})
+			.collect::<Vec<_>>()
+			.join("\n");
+		text.push_str(&format!(
+			"── Domain language ──\nUse these terms, and only these, in code, tests, commits and \
+			 reports:\n{terms}\n\n"
+		));
+	}
+	let spec = mission
+		.approach
+		.iter()
+		.rev()
+		.find(|draft| draft.review.as_ref().is_some_and(|review| review.approved))
+		.map(|draft| match &draft.spec {
+			Some(spec) => spec.render(),
+			None => draft.text.clone(),
+		});
+	if let Some(spec) = spec {
+		text.push_str(&format!("── Approved spec ──\n{spec}\n\n"));
+	}
+	text
+}
+
+/// La consigne qu'un exécutant reçoit pour prouver son travail.
+///
+/// Le cycle vient de la skill `tdd` de Matt Pocock : une tranche à la fois,
+/// le test avant le code. Ce qui change ici, c'est que le cockpit rejoue la
+/// preuve au lieu de la croire (`gates::prove_red`).
+pub(crate) fn proof_instructions(task: &mission::Task) -> String {
+	let mut text = String::new();
+	if !task.acceptance.is_empty() {
+		let criteria = task
+			.acceptance
+			.iter()
+			.map(|criterion| format!("- [ ] {criterion}"))
+			.collect::<Vec<_>>()
+			.join("\n");
+		text.push_str(&format!(
+			"── Acceptance criteria ──\nYou are done when each of these is true, and not before:\n{criteria}\n\n"
+		));
+	}
+	if !task.check.trim().is_empty() {
+		text.push_str(&format!(
+			"── Proof, red then green ──\nThe command `{check}` proves the criteria. Work test-first, \
+			 one behaviour at a time:\n\
+			 1. Write the test(s) that `{check}` runs, through the public interface — behaviour, not \
+			 internals; expected values from the criteria, never recomputed the way the code would.\n\
+			 2. Run it, watch it fail for the right reason, and commit the test alone with a subject \
+			 starting with `test(red):`.\n\
+			 3. Implement just enough to make it pass, then commit.\n\
+			 Sent back for a rework, start again at step 1 with a test for the defect reported: \
+			 Cockpit replays your latest `test(red):` commit.\n\
+			 Cockpit replays both: on your `test(red):` commit the command must fail, on your branch \
+			 it must pass. A test that passes before your work proves nothing and blocks the merge.\n\n",
+			check = task.check.trim()
+		));
+	}
+	text
+}
+
+/// Ce qu'une vérification mesure : la spec et les critères de chaque tâche.
+///
+/// Deux axes tenus à part — inspiré de la skill `code-review` de Matt Pocock :
+/// un code peut suivre toutes les règles et faire autre chose que demandé, ou
+/// faire exactement ce qui est demandé en cassant les conventions.
+pub(crate) fn verifier_contract(mission: &mission::Mission, verifies: impl Fn(&str) -> bool) -> String {
+	let criteria = mission
+		.tasks
+		.iter()
+		.filter(|task| !verifies(&task.role) && !task.acceptance.is_empty())
+		.map(|task| {
+			let lines = task
+				.acceptance
+				.iter()
+				.map(|criterion| format!("  - {criterion}"))
+				.collect::<Vec<_>>()
+				.join("\n");
+			format!("- {}:\n{lines}", task.title)
+		})
+		.collect::<Vec<_>>()
+		.join("\n");
+	if criteria.is_empty() {
+		return String::new();
+	}
+	format!(
+		"── What the work must satisfy ──\n{criteria}\n\n\
+		 Judge on two separate axes, and report them under two headings without merging or \
+		 re-ranking them:\n\
+		 ## Spec — what was asked and is missing or partial, what was built that nobody asked for, \
+		 what looks implemented but behaves wrongly. Quote the criterion or story for each finding.\n\
+		 ## Standards — what breaks the repository's documented conventions (cite the rule).\n\n"
+	)
+}
+
 /// Ce que le maître d'une mission guidée doit savoir de son parcours, et
 /// d'où il repart.
 ///
@@ -1272,24 +1507,7 @@ pub(crate) async fn launch_master(
 /// et reproposerait une compréhension que l'utilisateur a déjà signée.
 pub(crate) fn guided_brief(mission: &mission::Mission) -> String {
 	use mission::MissionState as S;
-	let mut text = String::from(
-		"This mission is guided: the user reads the issue at the same time as you, and three \
-		 agreements mark out your work. You only move on to the next step after theirs — the \
-		 tools refuse otherwise.\n\n\
-		 1. Understanding (`understand`). Read the issue, its comments, then the code it \
-		 touches, without modifying anything. Return what you understood in 10 lines at most, \
-		 for a developer discovering the issue: what is asked, why, what is out of scope. \
-		 Simple words, one idea per line, no plan. What you could not settle goes into \
-		 `questions`, never into the text: an ambiguity buried in a summary reads like a \
-		 certainty.\n\
-		 2. Approach (`approach`). How you intend to go about it: the steps, the places in the \
-		 code, the order, the risks. 15 lines at most, readable by a human, without splitting \
-		 between workers yet.\n\
-		 3. Breakdown (`plan`). The tasks handed to the workers, faithful to the approved \
-		 approach.\n\n\
-		 After each submission, stop. The user's answer reaches you by message: an approval, \
-		 or a correction you take into account before submitting a new version.",
-	);
+	let mut text = String::from(GUIDED_STEPS);
 
 	let validated = |drafts: &[mission::Draft]| -> Option<String> {
 		let last = drafts.last()?;
@@ -1308,13 +1526,13 @@ pub(crate) fn guided_brief(mission: &mission::Mission) -> String {
 		text.push_str(&format!("\n\n── Understanding approved ──\n{block}"));
 	}
 	if let Some(block) = validated(&mission.approach) {
-		text.push_str(&format!("\n\n── Approach approved ──\n{block}"));
+		text.push_str(&format!("\n\n── Spec approved ──\n{block}"));
 	}
 
 	let now = match mission.state {
 		S::Understanding => "start with the understanding.",
-		S::Approaching => "your understanding is approved: the approach is yours.",
-		S::Planning => "your approach is approved: the breakdown is yours.",
+		S::Approaching => "your understanding is approved: the spec is yours.",
+		S::Planning => "your spec is approved: the breakdown is yours.",
 		S::AwaitingUnderstanding | S::AwaitingApproach | S::AwaitingApproval => {
 			"your last proposal is waiting for the user's answer: call nothing, wait for \
 			 their message."
@@ -1365,19 +1583,23 @@ pub(crate) fn review_message(mission: &mission::Mission, step: mission::Step, ap
 
 	let next = match (step, approved) {
 		(mission::Step::Understanding, true) => {
-			"Move on to the approach: how you intend to go about it, then `approach`. Do not break \
-			 it down yet."
+			"Move on to the spec: what we build, for whom, how we will know it works, then \
+			 `spec`. Do not break it down yet. If their answers open new questions, settle the \
+			 facts yourself and put the remaining decisions in the spec's `questions`."
 		}
 		(mission::Step::Understanding, false) => {
-			"Rework your understanding taking the above into account, then submit a new \
-			 version with `understand`."
+			"Take their answers into account and submit the next round with `understand`: \
+			 the questions their answers unblocked, each with your recommendation. When no \
+			 decision is left open, submit it with no questions."
 		}
 		(mission::Step::Approach, true) => {
-			"Move on to the breakdown: the workers' tasks, faithful to this approach, then `plan`."
+			"Move on to the breakdown, then `plan`: vertical slices faithful to this spec, each \
+			 with its acceptance criteria, its proof command when a seam reaches it, and the \
+			 tasks it comes after."
 		}
 		(mission::Step::Approach, false) => {
-			"Rework your approach taking the above into account, then submit a new version \
-			 with `approach`."
+			"Rework your spec taking the above into account, then submit a new version \
+			 with `spec`."
 		}
 		(mission::Step::Split, _) => {
 			"Rework your breakdown taking the above into account, then submit it again with \
@@ -1418,6 +1640,22 @@ pub(crate) async fn mission_review(
 	if step == mission::Step::Split && approved {
 		launch_ready_tasks(app, &id).await;
 		return mission::get(&id);
+	}
+
+	// Les termes approuvés partent dans le GLOSSARY.md de la branche
+	// d'intégration avant que le maître n'enchaîne : la spec et les exécutants
+	// le trouveront là. Un échec ne retient pas la mission — les termes restent
+	// dans la fiche, et chaque agent les reçoit quand même dans sa consigne.
+	if step == mission::Step::Understanding && approved && !mission.glossary.is_empty() {
+		if let Err(error) = orchestrator::write_glossary(&mission).await {
+			journal::record(
+				"mission",
+				&i18n::t("lib.mission.glossaryNotWritten"),
+				&mission.title,
+				false,
+				&error.to_string(),
+			);
+		}
 	}
 
 	let message = review_message(&mission, step, approved);

@@ -724,7 +724,9 @@
 			"fullReviewLaunched": "{{title}} — revisión completa lanzada.",
 			"fullReview": "Revisar todo",
 			"orphanTitle": "Ningún ejecutor asociado a esta tarea: vuelve a lanzarla desde cero",
-			"runnerRelaunched": "{{title}} — ejecutor relanzado."
+			"runnerRelaunched": "{{title}} — ejecutor relanzado.",
+			"proven": "rojo → verde",
+			"provenTitle": "`{{check}}` falló en el commit test(red) {{commit}} y luego pasó en la rama entregada."
 		},
 		"form": {
 			"role": "Rol",
@@ -746,6 +748,17 @@
 			"running": "comprobando",
 			"passed": "comprobaciones OK",
 			"failed": "comprobaciones fallidas"
+		},
+		"retro": {
+			"title": "Retro — para la próxima misión",
+			"adopt": "Añadir a las comprobaciones",
+			"adopted": "Comprobación añadida: se ejecuta desde la próxima tarea.",
+			"inGates": "en las comprobaciones",
+			"kind": {
+				"check": "comprobación",
+				"standard": "regla",
+				"navigation": "referencia"
+			}
 		}
 	},
 	"permanence": {
