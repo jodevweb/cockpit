@@ -3602,7 +3602,9 @@ mod permanence_tests {
 			main_repo: "D:/code/shop".into(),
 			..Default::default()
 		});
-		assert!(config.add_gate_command("D:\\code\\shop", "pnpm lint"));
+		// Même écriture que le projet : `\` n'est un séparateur que sous Windows,
+		// et la CI joue aussi ce test sur macOS et Linux.
+		assert!(config.add_gate_command("D:/code/shop", "pnpm lint"));
 		assert_eq!(
 			config.projects[0].workflow.gate_commands,
 			vec!["pnpm test", "pnpm lint"]
