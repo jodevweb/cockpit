@@ -19,7 +19,7 @@ TARGET="$BIN_DIR/Cockpit.AppImage"
 echo "▸ Compilation…"
 # Voir release.sh : le remap efface le chemin du poste des métadonnées du binaire.
 export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=~"
-pnpm tauri build --bundles appimage
+bash scripts/tauri-linux.sh build --bundles appimage
 
 BUILT=$(ls -t src-tauri/target/release/bundle/appimage/*.AppImage 2>/dev/null | head -1 || true)
 [ -n "$BUILT" ] && [ -f "$BUILT" ] || { echo "✗ AppImage introuvable dans src-tauri/target/release/bundle/appimage" >&2; exit 1; }

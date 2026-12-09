@@ -153,6 +153,9 @@ jobs:
             cible: x86_64-unknown-linux-gnu
             bundles: appimage,deb
             facultative: true
+            # Retire de l'AppImage les libwayland de la machine de compilation :
+            # voir scripts/appimage-sans-wayland.sh.
+            script: bash scripts/tauri-linux.sh
     runs-on: ${{ matrix.os }}
     continue-on-error: ${{ matrix.facultative }}
     defaults:
@@ -258,6 +261,8 @@ jobs:
           owner: jodevweb
           repo: cockpit-releases
           releaseId: ${{ needs.preparer.outputs.release_id }}
+          # Vide hors Linux : l'action lance alors `tauri` elle-même.
+          tauriScript: ${{ matrix.script }}
           uploadUpdaterJson: false
           # Les artefacts de mise à jour ne sont demandés qu'ici (voir
           # scripts/release.sh). Par `--config` et non par la variable
