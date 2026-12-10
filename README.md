@@ -241,7 +241,10 @@ chmod +x Cockpit_<version>_amd64.AppImage
 ```
 
 The built-in updater replaces the AppImage with the next versions; a `.deb`
-is updated by installing the next one.
+is updated by installing the next one. The `.deb` package is named
+`cockpit-agents`, since `cockpit` is the server administration console in the
+Debian and Ubuntu repositories. If you installed the 0.90.0 `.deb` (then named
+`cockpit`), remove it first: `sudo apt remove cockpit`.
 
 **Building.** Besides Node, pnpm and Rust, the WebKitGTK development
 packages — on Debian and Ubuntu:
