@@ -14,8 +14,13 @@
 # donc que le .deb, après coup. L'app, son binaire et l'AppImage gardent leur
 # nom.
 #
-# `Conflicts`/`Replaces: cockpit (<< 1)` reprend les installations de l'app en
-# 0.x : la console est toujours au-dessus de 1, elle n'est pas visée.
+# Pas de `Conflicts: cockpit (<< 1)` pour reprendre les installations de l'app
+# en 0.x : apt le satisfait en mettant `cockpit` à jour vers la console (264 et
+# au-delà) plutôt qu'en le retirant, et installe une trentaine de paquets
+# d'administration (vu en CI). Pas de `Replaces` non plus : l'ancienne app
+# garderait ses icônes, et `apt upgrade` la remplacerait encore par la console.
+# Sans eux, dpkg refuse d'installer ce paquet tant que l'ancienne app est là
+# (même /usr/bin/cockpit) : on la retire d'abord, `sudo apt remove cockpit`.
 #
 # Usage : scripts/deb-cockpit-agents.sh <fichier.deb>
 
@@ -43,15 +48,8 @@ if [[ "$paquet" != "$ANCIEN" ]]; then
 	echo "✗ Paquet inattendu : « $paquet » (attendu : $ANCIEN)." >&2
 	exit 1
 fi
-# Tauri n'écrit ces champs que si la configuration les demande : s'ils
-# apparaissent un jour, il faudra les fusionner plutôt que les doubler.
-if grep -qE '^(Conflicts|Replaces):' "$CONTROLE"; then
-	echo "✗ $CONTROLE déclare déjà Conflicts ou Replaces : à fusionner à la main." >&2
-	exit 1
-fi
 
 sed -i "s/^Package: $ANCIEN\$/Package: $NOUVEAU/" "$CONTROLE"
-printf 'Conflicts: %s (<< 1)\nReplaces: %s (<< 1)\n' "$ANCIEN" "$ANCIEN" >> "$CONTROLE"
 
 # Les icônes, et la ligne Icon= du lanceur qui les désigne.
 shopt -s nullglob

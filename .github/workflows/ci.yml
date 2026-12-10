@@ -225,9 +225,9 @@ jobs:
           fi
 
       # Le .deb s'appelle cockpit-agents (voir scripts/deb-cockpit-agents.sh) :
-      # il remplace l'app en 0.x et s'installe à côté de la console
-      # d'administration « cockpit » des dépôts d'Ubuntu.
-      - name: Le .deb remplace l'ancienne app et cohabite avec la console
+      # il s'installe à côté de la console d'administration « cockpit » des
+      # dépôts d'Ubuntu, et n'en installe jamais une partie.
+      - name: Le .deb cohabite avec la console d'administration
         run: |
           set -euo pipefail
           deb=$(ls "$PWD"/src-tauri/target/release/bundle/deb/*.deb | head -1)
@@ -236,17 +236,27 @@ jobs:
             echo "::error::Le .deb installe encore une icône cockpit.*, celle de la console."
             exit 1
           fi
+          # L'ancienne app (paquet cockpit 0.x) présente : refus net, et rien
+          # de la console n'arrive (apt l'aurait fait avec un Conflicts versionné).
           curl -fsSL -o "$RUNNER_TEMP/ancienne.deb" \
             https://github.com/jodevweb/cockpit-releases/releases/download/v0.90.0/Cockpit_0.90.0_amd64.deb
           sudo apt-get install -y "$RUNNER_TEMP/ancienne.deb"
-          sudo apt-get install -y "$deb"
-          if dpkg-query -W -f '${Status}' cockpit 2>/dev/null | grep -q '^install ok installed'; then
-            echo "::error::L'ancienne app (paquet cockpit 0.x) est restée installée."
+          if sudo apt-get install -y "$deb"; then
+            echo "::error::Le .deb s'est installé par-dessus l'ancienne app."
             exit 1
           fi
+          if dpkg-query -W cockpit-ws > /dev/null 2>&1; then
+            echo "::error::L'installation a tiré la console d'administration."
+            exit 1
+          fi
+          test "$(dpkg-query -W -f '${Version}' cockpit)" = 0.90.0
+          # Le chemin documenté : retirer l'ancienne, puis console et app côte à côte.
+          sudo apt-get remove -y cockpit
           sudo apt-get install -y --no-install-recommends cockpit
+          sudo apt-get install -y "$deb"
           dpkg-query -W cockpit cockpit-agents
-          test -x /usr/bin/cockpit
+          dpkg -S /usr/bin/cockpit | grep -q '^cockpit-agents:'
+          dpkg -S /usr/share/icons/hicolor/128x128/apps/cockpit.png | grep -q '^cockpit:'
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
