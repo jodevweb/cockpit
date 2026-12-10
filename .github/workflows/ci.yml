@@ -190,11 +190,19 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: AppImage et .deb
-        run: pnpm tauri build --bundles appimage,deb
+        run: bash scripts/tauri-linux.sh build --bundles appimage,deb
 
       - name: L'AppImage démarre
         run: |
           app=$(ls src-tauri/target/release/bundle/appimage/*.AppImage | head -1)
+          # Embarquées, ces bibliothèques laissent la fenêtre vide sur un Mesa
+          # récent (voir scripts/appimage-sans-wayland.sh). Ce runner ne le
+          # reproduit pas : on vérifie le contenu de l'AppImage.
+          (cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/$app" --appimage-extract > /dev/null)
+          if ls "$RUNNER_TEMP"/squashfs-root/usr/lib/libwayland-* > /dev/null 2>&1; then
+            echo "::error::L'AppImage embarque des bibliothèques Wayland."
+            exit 1
+          fi
           set +e
           APPIMAGE_EXTRACT_AND_RUN=1 timeout 25 xvfb-run -a "$app" > demarrage.log 2>&1
           code=$?
@@ -202,6 +210,12 @@ jobs:
           cat demarrage.log | tail -40
           if grep -q "panicked" demarrage.log; then
             echo "::error::L'AppImage a paniqué au démarrage."
+            exit 1
+          fi
+          # Le processus de rendu de WebKit peut s'arrêter seul : l'app reste
+          # vivante, fenêtre vide, et le code de sortie ne le montre pas.
+          if grep -q "Could not create default EGL display" demarrage.log; then
+            echo "::error::Le rendu WebKit s'est arrêté au démarrage."
             exit 1
           fi
           # 124 : toujours vivante quand `timeout` l'a arrêtée — c'est le succès.
