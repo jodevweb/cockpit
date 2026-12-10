@@ -256,7 +256,10 @@ jobs:
           sudo apt-get install -y "$deb"
           dpkg-query -W cockpit cockpit-agents
           dpkg -S /usr/bin/cockpit | grep -q '^cockpit-agents:'
-          dpkg -S /usr/share/icons/hicolor/128x128/apps/cockpit.png | grep -q '^cockpit:'
+          # La console d'Ubuntu 22.04 (264) n'a pas encore cette icône ; les
+          # versions récentes l'installent, et elle doit rester la leur.
+          icone=/usr/share/icons/hicolor/128x128/apps/cockpit.png
+          if [ -e "$icone" ]; then dpkg -S "$icone" | grep -q '^cockpit:'; fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
