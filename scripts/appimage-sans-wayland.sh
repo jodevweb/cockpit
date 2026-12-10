@@ -55,7 +55,11 @@ echo "▸ Retirées de l'AppImage : $(basename -a "${retirees[@]}" | tr '\n' ' '
 rm -f "${retirees[@]}"
 
 # Sur les machines de CI, FUSE manque : l'outil s'extrait au lieu de se monter.
-APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 "$OUTILS/appimagetool" --no-appstream \
+# En release, ce script hérite de la clé de l'updater et du jeton qui dépose
+# les binaires : l'outil, binaire tiers, n'en a pas besoin et ne les voit pas.
+env -u TAURI_SIGNING_PRIVATE_KEY -u TAURI_SIGNING_PRIVATE_KEY_PATH \
+	-u TAURI_SIGNING_PRIVATE_KEY_PASSWORD -u GITHUB_TOKEN -u GH_TOKEN \
+	APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 "$OUTILS/appimagetool" --no-appstream \
 	--runtime-file "$OUTILS/runtime-x86_64" \
 	"$TRAVAIL/squashfs-root" "$TRAVAIL/reconditionnee.AppImage" >/dev/null
 install -m 755 "$TRAVAIL/reconditionnee.AppImage" "$APPIMAGE"
