@@ -224,6 +224,30 @@ jobs:
             exit 1
           fi
 
+      # Le .deb s'appelle cockpit-agents (voir scripts/deb-cockpit-agents.sh) :
+      # il remplace l'app en 0.x et s'installe à côté de la console
+      # d'administration « cockpit » des dépôts d'Ubuntu.
+      - name: Le .deb remplace l'ancienne app et cohabite avec la console
+        run: |
+          set -euo pipefail
+          deb=$(ls "$PWD"/src-tauri/target/release/bundle/deb/*.deb | head -1)
+          test "$(dpkg-deb -f "$deb" Package)" = cockpit-agents
+          if dpkg-deb -c "$deb" | grep -q '/apps/cockpit\.'; then
+            echo "::error::Le .deb installe encore une icône cockpit.*, celle de la console."
+            exit 1
+          fi
+          curl -fsSL -o "$RUNNER_TEMP/ancienne.deb" \
+            https://github.com/jodevweb/cockpit-releases/releases/download/v0.90.0/Cockpit_0.90.0_amd64.deb
+          sudo apt-get install -y "$RUNNER_TEMP/ancienne.deb"
+          sudo apt-get install -y "$deb"
+          if dpkg-query -W -f '${Status}' cockpit 2>/dev/null | grep -q '^install ok installed'; then
+            echo "::error::L'ancienne app (paquet cockpit 0.x) est restée installée."
+            exit 1
+          fi
+          sudo apt-get install -y --no-install-recommends cockpit
+          dpkg-query -W cockpit cockpit-agents
+          test -x /usr/bin/cockpit
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cockpit-linux-paquets
